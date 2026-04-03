@@ -8,13 +8,23 @@
 
 **WaterSync** is a Spatial Intelligence Platform for managing water distribution in crisis zones (Gaza Strip). It uses GIS, AI algorithms, and offline-first data architecture to optimize water delivery logistics across relief organizations, stations, and drivers.
 
-- **Language**: Arabic-first (RTL), bilingual UI
-- **Architecture**: Fully client-side SPA — no backend server. All data lives in the browser (IndexedDB).
-- **Offline-First**: The entire system works without internet. Data syncs when connectivity returns.
+### Key Facts
+- **Owner**: لجنة الطوارئ (Emergency Committee) — manages all stations, geographic data, and approves NGOs
+- **Users**: ~50-70 relief organizations + ~200-300 drivers
+- **Language**: Arabic-only (RTL) — no English UI required
+- **Phase**: Transitioning from academic prototype to production system
+- **Products**: Web Dashboard (React) + Android Driver App (APK) + Cloud Backend (Supabase)
+
+### Architecture
+- **Current State**: Fully client-side SPA — all data in IndexedDB (browser)
+- **Target State**: Cloud-backed system with central PostgreSQL database (Supabase), Offline-First sync, and a native Android app for drivers
+- **Offline Strategy**: Short outages (hours, not days). Offline Queue with "Server Wins" conflict resolution.
 
 ---
 
 ## Tech Stack
+
+### Web Dashboard (Current — React SPA)
 
 | Layer | Technology | Version |
 |-------|-----------|---------|
@@ -25,11 +35,29 @@
 | **Maps** | Leaflet + React-Leaflet | 1.9 / 5.0 |
 | **Spatial Analysis** | Turf.js (@turf/turf) | 7.3 |
 | **State Management** | Zustand | 5.0 |
-| **Database** | IndexedDB (via `idb`) | 8.0 |
+| **Local Database** | IndexedDB (via `idb`) | 8.0 |
 | **Charts** | Chart.js + react-chartjs-2 | 4.5 / 5.3 |
 | **Icons** | Lucide React | 0.575 |
 | **Routing** | React Router DOM | 7.13 |
 | **Package Manager** | pnpm | — |
+
+### Backend (Planned — Supabase Cloud)
+
+| Layer | Technology | Purpose |
+|-------|-----------|---------|
+| **Database** | PostgreSQL (Supabase) | Central data store with Row Level Security |
+| **Auth** | Supabase Auth | Username/password authentication + role management |
+| **API** | Supabase Client / REST | CRUD operations with auto-generated APIs |
+| **Realtime** | Supabase Realtime | Live sync between clients |
+| **Hosting** | Vercel (free tier) | Static web app hosting |
+
+### Driver Mobile App (Planned — Android APK)
+
+| Layer | Technology | Purpose |
+|-------|-----------|---------|
+| **Framework** | React Native or Flutter | Lightweight Android app |
+| **Local Storage** | SQLite / Room | Offline data persistence |
+| **Backend Client** | Supabase Client | Sync with cloud when online |
 
 ---
 
@@ -63,6 +91,9 @@ WaterSync_Latest_React/
 ├── tsconfig.app.json           # TypeScript config (strict mode, path aliases)
 ├── eslint.config.js            # ESLint flat config
 ├── package.json                # Dependencies & scripts (pnpm)
+├── FEATURES.md                 # Product Requirements — all features by phase
+├── USERS.md                    # User personas, permissions, and journeys
+├── Project_Value_Proposition.md # Value proposition document
 ├── public/
 │   ├── logo.png                # App logo
 │   └── data/                   # GeoJSON geographic data
@@ -110,20 +141,6 @@ WaterSync_Latest_React/
 │   │   └── NotificationRulesEngine.ts  # Smart notification system
 │   └── components/
 │       ├── map/                # 14 map layer components
-│       │   ├── MapSetup.tsx
-│       │   ├── MapClickHandler.tsx
-│       │   ├── StationsLayer.tsx
-│       │   ├── PointsLayer.tsx
-│       │   ├── RoutesLayer.tsx
-│       │   ├── ExclusionZonesLayer.tsx
-│       │   ├── GovernoratesLayer.tsx
-│       │   ├── NeighborhoodsLayer.tsx
-│       │   ├── StreetsLayer.tsx
-│       │   ├── BufferZoneLayer.tsx
-│       │   ├── SpatialAnalysisControls.tsx
-│       │   ├── SimulationLayer.tsx
-│       │   ├── MapIcons.ts
-│       │   └── index.ts
 │       ├── sidebar/            # Sidebar panels (supply, demand, trips, zones)
 │       ├── toolbar/            # App header + toolbar
 │       ├── editor/             # Layer editor (add/edit stations & points)
@@ -153,9 +170,11 @@ import { GAZA_BOUNDS } from '@/lib/constants/geography'
 ## Architecture Principles
 
 ### 1. Offline-First
-- All data persists in **IndexedDB** (7 object stores: stations, points, trips, zones, executions, history, deliveries)
-- No backend API calls — everything runs in the browser
+- All data persists locally for offline operation
+- **Current**: IndexedDB (7 object stores: stations, points, trips, zones, executions, history, deliveries)
+- **Target**: IndexedDB as local cache + Supabase PostgreSQL as central source of truth
 - Cross-tab sync via **BroadcastChannel API**
+- Offline Queue: operations queue locally and sync when connection returns
 - Auth state persisted via Zustand persist middleware in `localStorage`
 
 ### 2. Separation of Concerns
@@ -164,17 +183,26 @@ import { GAZA_BOUNDS } from '@/lib/constants/geography'
 - **Services** (`services/`) handle data loading, events, and notifications
 - **Components** (`components/`) are grouped by feature domain
 
-### 3. Role-Based Access
+### 3. Role-Based Access with Data Isolation
 Three user roles with distinct capabilities:
-- **Admin** (`admin`): Full access — manage stations/points, run AI analysis, dashboard, exclusion zones
-- **NGO** (`ngo`): Contract management, point reservation, reports (scoped to own data)
-- **Driver** (`driver`): Execute trips, log deliveries with GPS timestamps
+- **Admin** (`admin`): Full access — manage stations/points, run AI analysis, dashboard, approve NGOs
+- **NGO** (`ngo`): Contract management, point reservation, weekly planning, reports (scoped to own data)
+- **Driver** (`driver`): Execute ONE pre-assigned trip, log deliveries with GPS+timestamp (< 2 seconds)
+
+**Data Isolation (Target State):** PostgreSQL Row Level Security ensures each NGO only sees its own data. Drivers only see their assigned trip.
 
 ### 4. Spatial-First Design
 - Every entity has geographic coordinates
 - Auto-classification: new points are auto-assigned to governorate/neighborhood via Point-in-Polygon
 - Exclusion zones add 100km penalty weight to routing graph edges
 - Buffer zone (Yellow Line) permanently excludes areas from distribution
+
+### 5. Driver Simplicity
+- The driver app must be **extremely simple** — drivers are not tech-savvy
+- One tap to confirm delivery (< 2 seconds)
+- Read-only route (cannot modify assignments)
+- Large buttons, clear steps, Arabic RTL
+- Must work on mid-range to old Android phones (< 20MB APK)
 
 ---
 
@@ -195,6 +223,7 @@ Three user roles with distinct capabilities:
 - **Module system**: ESNext modules (`"type": "module"`)
 - **Target**: ES2022
 - **JSX**: `react-jsx` transform (no React import needed for JSX)
+- **UI Language**: Arabic only — all user-facing text in Arabic, RTL layout
 
 ### Naming
 - Components: `PascalCase.tsx` (e.g., `StationsLayer.tsx`)
@@ -227,7 +256,7 @@ const useExampleStore = create<ExampleState>((set, get) => ({
 ### RTL Support
 - `<html lang="ar" dir="rtl">` set in `index.html`
 - Fonts: IBM Plex Sans Arabic, Noto Sans Arabic, Inter
-- UI text is predominantly in Arabic
+- UI text is exclusively in Arabic
 
 ---
 
@@ -241,7 +270,7 @@ const useExampleStore = create<ExampleState>((set, get) => ({
 
 ---
 
-## IndexedDB Schema
+## IndexedDB Schema (Current — Local Cache)
 
 | Store | Key Fields |
 |-------|-----------|
@@ -255,11 +284,71 @@ const useExampleStore = create<ExampleState>((set, get) => ({
 
 ---
 
+## PostgreSQL Schema (Target — Central Database on Supabase)
+
+> To be designed during Phase 1 implementation. Will mirror IndexedDB stores with additions:
+
+| Table | New Fields (beyond IndexedDB) |
+|-------|------------------------------|
+| `organizations` | name, contact, status (pending/approved/rejected), approved_at |
+| `users` | role (admin/ngo/driver), org_id, phone |
+| `points` | **beneficiary_count** (families/persons) |
+| `weekly_plans` | org_id, week_start, days[], status |
+| `audit_log` | user_id, action, entity, entity_id, timestamp, details |
+| `notifications` | user_id, type, message, read, created_at |
+
+---
+
+## Performance Requirements
+
+| Requirement | Target |
+|-------------|--------|
+| Page load time | < 2 seconds |
+| Delivery confirmation (driver) | < 2 seconds (one tap) |
+| Concurrent users | ~200-300 |
+| Daily sync operations | ~400-600 |
+| Daily delivery records | ~800-1600 |
+| Driver APK size | < 20MB |
+
+---
+
+## Notification System
+
+| Channel | Usage |
+|---------|-------|
+| **In-App** | All regular notifications (new trips, completed deliveries, reservations) |
+| **WhatsApp** | Critical only (NGO approval/rejection, severe deficit alerts, field emergencies) |
+
+---
+
 ## Important Notes
 
-1. **No backend**: This is a fully client-side application. Do not add API calls or server dependencies.
-2. **GeoJSON data** in `public/data/` can be very large (streets.json ~5MB). Handle with care.
+1. **Transitioning to backend**: The project is moving from fully client-side to cloud-backed. During transition, both IndexedDB and Supabase will coexist.
+2. **GeoJSON data** in `public/data/` is accurate and production-ready. Updated by a technical person at the Emergency Committee.
 3. **Offline tiles** are served from a sibling directory (`../tiles/tiles/`), not included in this repo.
 4. **Demo accounts** exist in `lib/demoAccounts.ts` for testing different roles.
 5. **Splash screen** is rendered in `index.html` (not React) for instant display before JS loads.
 6. **BroadcastChannel** syncs data across browser tabs — test with multiple tabs when working on data mutations.
+7. **No financial tracking** — the system manages logistics and quantities only.
+8. **Contracts** are between NGOs and stations, containing only: number of trucks + contract duration.
+9. **Default delivery quantity**: 15 cups per distribution point.
+
+---
+
+## PRD Documents Reference
+
+| Document | Purpose |
+|----------|---------|
+| [`FEATURES.md`](./FEATURES.md) | Complete feature list organized by implementation phases |
+| [`USERS.md`](./USERS.md) | User personas, permissions, and detailed user journeys |
+| [`README.md`](./README.md) | Project overview, status, and setup instructions |
+
+---
+
+## AI Agent Git Commit Rules (Auto-Commit)
+
+When acting as an AI assistant executing terminal commands, follow these strict rules for performing `git commit` actions automatically:
+- **Condition for Auto-Commit:** Commit ONLY when a logical unit of work (feature, bug fix) is 100% complete OR explicitly requested by the user. Do not commit broken code mid-refactor.
+- **Pre-Commit Verification:** Run `git status` and a brief `git diff` before committing to ensure no unintended files are staged.
+- **Commit Message Format:** Use **Conventional Commits** (`feat:`, `fix:`, `docs:`, `refactor:`, `style:`, `chore:`). Ensure messages accurately reflect the work performed.
+- Detailed rules and boundaries are defined in the `.cursorrules` file.

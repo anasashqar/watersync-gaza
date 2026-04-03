@@ -1,0 +1,17 @@
+## Plan-Driven Execution & Auto-Commit Workflow
+
+When the user provides a comprehensive, multi-step plan, you are expected to execute it entirely. To ensure the project's Git history is clean and the work is well-organized, you MUST follow this step-by-step commit workflow:
+
+1. **Commit per Step:** Treat each major step or logical component of the user's plan as a separate, distinct unit of work.
+2. **Auto-Trigger:** Once a step is fully implemented and you have verified it does not break the code (e.g., no syntax errors), you must automatically prepare to execute `git add` and `git commit` for that specific step.
+3. **Pre-flight Summary:** BEFORE you invoke the terminal tool to run `git commit`, you MUST print a brief (1-2 lines maximum) summary in the chat. This summary must list the affected files and the logical change made. Do NOT wait for a chat reply, just print it and immediately run the command. The user will use this chat summary to decide whether to hit 'Allow' or 'Deny' on their IDE's command execution popup.
+4. **Selective Staging:** Only stage the files relevant to the completed step (e.g., `git add src/stores/useDataStore.ts`).
+5. **No Dummy Commits (Real Documentation):** You are strictly FORBIDDEN from using superficial or sequential commit messages like "feat: step 1" or "fix: plan part 2". Your `git commit -m` text MUST be an expert-level, descriptive engineering message reflecting the actual technical change.
+
+## Commit Message Format (Conventional Commits)
+Provide a clear, standalone engineering message describing the specific architecture or feature modified.
+**Structure:** `<type>(<optional scope>): <description>`
+**Examples:**
+- `feat(auth): implement offline JWT token caching in IndexedDB`
+- `fix(spatial): resolve Turf.js polygon intersection edge-cases`
+- `refactor(stores): isolate driver offline sync logic into a separate slice`
