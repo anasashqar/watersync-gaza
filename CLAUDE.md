@@ -341,6 +341,7 @@ const useExampleStore = create<ExampleState>((set, get) => ({
 |----------|---------|
 | [`FEATURES.md`](./FEATURES.md) | Complete feature list organized by implementation phases |
 | [`USERS.md`](./USERS.md) | User personas, permissions, and detailed user journeys |
+| [`SPEC.md`](./SPEC.md) | Final technical specification — architecture, DB schema, auth, sync, and deployment |
 | [`README.md`](./README.md) | Project overview, status, and setup instructions |
 
 ---
