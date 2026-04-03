@@ -20,6 +20,7 @@
     "react-native-safe-area-context": "~5.0.0",
     "react-native-screens": "~4.4.0",
     "@nozbe/watermelondb": "~0.27.0",
+    "@react-native-async-storage/async-storage": "~2.1.0",
     "@supabase/supabase-js": "^2.45.0",
     "@watersync/shared": "workspace:*"
   },
