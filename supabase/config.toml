@@ -1,0 +1,29 @@
+# WaterSync — Supabase Local Development Configuration
+# See: https://supabase.com/docs/guides/cli/config
+
+[project]
+id = "watersync"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public"]
+
+[db]
+port = 54322
+major_version = 15
+
+[auth]
+enabled = true
+site_url = "http://localhost:5173"
+jwt_expiry = 604800 # 7 days
+enable_signup = true
+minimum_password_length = 6
+
+[auth.email]
+enable_signup = true
+enable_confirmations = false
+
+[storage]
+enabled = true
+file_size_limit = "50MiB"
