@@ -46,7 +46,8 @@ export function LayerEditorPanel({ onClose, initialTab = 'tools' }: { onClose: (
   const setStations = useDataStore(s => s.setStations)
   const setPoints = useDataStore(s => s.setPoints)
   const setExclusionZones = useDataStore(s => s.setExclusionZones)
-  const clearAll = useDataStore(s => s.clearAll)
+  const clearAllAsync = useDataStore(s => s.clearAllAsync)
+  const bulkImportAsync = useDataStore(s => s.bulkImportAsync)
   const isLoadingData = useDataStore(s => s.isLoadingData)
   // Async CRUD (Supabase-backed)
   const deleteStationAsync = useDataStore(s => s.deleteStationAsync)
@@ -155,13 +156,16 @@ export function LayerEditorPanel({ onClose, initialTab = 'tools' }: { onClose: (
           })
         }
 
+        let importedStations: any[] = []
+        let importedPoints: any[] = []
+
         if (data.stations?.length) { 
           const valid = filterItems(data.stations)
-          setStations(valid); n += valid.length 
+          setStations(valid); importedStations = valid; n += valid.length 
         }
         if (data.points?.length) { 
           const valid = filterItems(data.points)
-          setPoints(valid); n += valid.length 
+          setPoints(valid); importedPoints = valid; n += valid.length 
         }
         if (data.exclusionZones?.length) { 
           const valid = filterItems(data.exclusionZones as ExclusionZone[])
@@ -169,14 +173,19 @@ export function LayerEditorPanel({ onClose, initialTab = 'tools' }: { onClose: (
         }
         if (Array.isArray(data) && data[0]?.lat) {
           const valid = filterItems(data)
-          if (data[0].dailyCapacity !== undefined) { setStations(valid); n += valid.length }
-          else { setPoints(valid); n += valid.length }
+          if (data[0].dailyCapacity !== undefined) { setStations(valid); importedStations = valid; n += valid.length }
+          else { setPoints(valid); importedPoints = valid; n += valid.length }
         }
 
         if (skipped > 0) {
-          addNotification(`تم استيراد ${n} عنصر، وتجاهل ${skipped} عناصر خارج حدود الأحياء`, 'warning')
+          addNotification(`تم استيراد ${n} عنصر محلياً، وتجاهل ${skipped} عناصر خارج حدود الأحياء — جاري المزامنة...`, 'info')
         } else {
-          addNotification(`تم استيراد ${n} عنصر بنجاح`, 'success')
+          addNotification(`تم استيراد ${n} عنصر محلياً — جاري المزامنة مع السيرفر...`, 'info')
+        }
+
+        // Background sync with Supabase in batches
+        if (importedStations.length > 0 || importedPoints.length > 0) {
+          bulkImportAsync(importedStations, importedPoints)
         }
       } catch { addNotification('خطأ في قراءة ملف JSON', 'error') }
     }
@@ -267,14 +276,21 @@ export function LayerEditorPanel({ onClose, initialTab = 'tools' }: { onClose: (
           })
         }
 
-        if (d.stations) { const v = filterItems(d.stations); setStations(v); c += v.length }
-        if (d.points) { const v = filterItems(d.points); setPoints(v); c += v.length }
+        let importedStations: any[] = []
+        let importedPoints: any[] = []
+        if (d.stations) { const v = filterItems(d.stations); setStations(v); importedStations = v; c += v.length }
+        if (d.points) { const v = filterItems(d.points); setPoints(v); importedPoints = v; c += v.length }
         if (d.exclusionZones) { const v = filterItems(d.exclusionZones as ExclusionZone[]); setExclusionZones(v); c += v.length }
         
         if (skipped > 0) {
-          addNotification(`تم استيراد ${c} عنصر، وتجاهل ${skipped} عناصر خارج حدود الأحياء`, 'warning')
+          addNotification(`تم استيراد ${c} عنصر محلياً، وتجاهل ${skipped} عناصر — جاري المزامنة...`, 'info')
         } else {
-          addNotification(`تم استيراد ${c} عنصر`, 'success')
+          addNotification(`تم استيراد ${c} عنصر محلياً — جاري المزامنة...`, 'info')
+        }
+
+        // Background sync with Supabase
+        if (importedStations.length > 0 || importedPoints.length > 0) {
+          bulkImportAsync(importedStations, importedPoints)
         }
       } catch { addNotification('خطأ في تنسيق الملف المسحب', 'error') }
     }
@@ -406,8 +422,8 @@ export function LayerEditorPanel({ onClose, initialTab = 'tools' }: { onClose: (
             {/* Clear Data */}
             <Section title="مسح النظام">
               <button onClick={() => {
-                if(window.confirm('هل أنت متأكد من مسح جميع البيانات (محطات، نقاط، مناطق خطرة، رحلات)؟ هذه العملية لا يمكن التراجع عنها.')) {
-                  clearAll();
+                if(window.confirm('هل أنت متأكد من مسح جميع البيانات (محطات، نقاط، مناطق خطرة، رحلات)؟ سيتم حذفها من السيرفر أيضاً. هذه العملية لا يمكن التراجع عنها.')) {
+                  clearAllAsync();
                   
                   // Reset map layers and boundaries to default
                   const mapStore = useMapStore.getState();

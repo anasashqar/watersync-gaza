@@ -672,6 +672,49 @@ export interface Database {
           },
         ];
       };
+
+      // ── institution_contracts ───────────────────
+      institution_contracts: {
+        Row: {
+          id: string;
+          org_id: string;
+          station_id: string;
+          truck_count: number;
+          is_active: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          org_id: string;
+          station_id: string;
+          truck_count?: number;
+          is_active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          org_id?: string;
+          station_id?: string;
+          truck_count?: number;
+          is_active?: boolean;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'institution_contracts_org_id_fkey';
+            columns: ['org_id'];
+            referencedRelation: 'organizations';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'institution_contracts_station_id_fkey';
+            columns: ['station_id'];
+            referencedRelation: 'stations';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
     };
 
     Views: {

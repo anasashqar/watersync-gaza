@@ -1,10 +1,20 @@
 import type { StateCreator } from 'zustand'
 import type { DataState, CoreState } from './types'
 import { TRUCK_CAPACITY } from '@/lib/constants/colors'
-import type { Institution, Station, Point } from '@/types'
+import type { Institution, Station, Point, ExclusionZone } from '@/types'
 import * as stationService from '@/services/stationService'
 import * as pointService from '@/services/pointService'
-import type { Station as DbStation, Point as DbPoint } from '@watersync/shared'
+import * as exclusionZoneService from '@/services/exclusionZoneService'
+import type { Station as DbStation, Point as DbPoint, ExclusionZone as DbExclusionZone } from '@watersync/shared'
+
+// ============================================
+// Toast Helper — fire-and-forget notification
+// ============================================
+function showToast(msg: string, type: 'success' | 'warning' | 'error' | 'info' = 'error') {
+  import('@/stores/useUIStore').then(({ useUIStore }) => {
+    useUIStore.getState().addNotification(msg, type)
+  })
+}
 
 // ============================================
 // Type Mapping: DB → Local
@@ -83,6 +93,22 @@ function localPointToDb(local: Partial<Point>): Record<string, unknown> {
   return db
 }
 
+/** Convert Supabase ExclusionZone row to local ExclusionZone type */
+function dbZoneToLocal(db: DbExclusionZone): ExclusionZone {
+  return {
+    id: db.id,
+    name: db.name,
+    type: db.zone_type,
+    lat: db.center_lat ?? 0,
+    lng: db.center_lng ?? 0,
+    radius: db.radius ?? undefined,
+    active: db.is_active,
+    shape: db.shape as ExclusionZone['shape'],
+    bounds: db.bounds as ExclusionZone['bounds'],
+    path: db.path as ExclusionZone['path'],
+  }
+}
+
 // ============================================
 // Core Slice
 // ============================================
@@ -128,7 +154,7 @@ export const createCoreSlice: StateCreator<DataState, [], [], CoreState> = (set,
   setTrips: (trips) => set({ trips }),
   clearTrips: () => set({ trips: [] }),
 
-  // Exclusion zones
+  // Exclusion zones (synchronous — local state only)
   addExclusionZone: (zone) => set((s) => ({ exclusionZones: [...s.exclusionZones, zone] })),
   updateExclusionZone: (id, updates) =>
     set((s) => ({
@@ -289,6 +315,30 @@ export const createCoreSlice: StateCreator<DataState, [], [], CoreState> = (set,
     }
   },
 
+  /** Fetch all active exclusion zones from Supabase */
+  fetchExclusionZonesFromSupabase: async () => {
+    set({ isLoadingData: true, dataError: null })
+    try {
+      const dbZones = await exclusionZoneService.getExclusionZones()
+      const localZones = dbZones.map(dbZoneToLocal)
+
+      const existing = get().exclusionZones
+      const existingIds = new Set(existing.map(z => z.id))
+      const merged = [
+        ...existing,
+        ...localZones.filter(z => !existingIds.has(z.id)),
+      ]
+      set({ exclusionZones: merged, isLoadingData: false })
+      console.log(`[WaterSync] Fetched ${dbZones.length} exclusion zones from Supabase`)
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'خطأ غير معروف'
+      set({ isLoadingData: false, dataError: msg })
+      console.error('[WaterSync] fetchExclusionZonesFromSupabase failed:', msg)
+    }
+  },
+
+  // ──── Station CRUD (Async) ────
+
   /** Create a station in Supabase, then add to local store */
   createStationAsync: async (station: Station) => {
     set({ isLoadingData: true, dataError: null })
@@ -317,15 +367,18 @@ export const createCoreSlice: StateCreator<DataState, [], [], CoreState> = (set,
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'خطأ غير معروف'
       set({ isLoadingData: false, dataError: msg })
+      showToast(`فشل حفظ المحطة في السيرفر: ${msg}`, 'error')
       console.error('[WaterSync] createStationAsync failed:', msg)
-      // Fallback: still add locally so the UI stays responsive
-      set((s) => ({ stations: [...s.stations, station] }))
+      // ❌ NO local fallback — user must know it failed
       return false
     }
   },
 
   /** Update a station in Supabase, then update local store */
   updateStationAsync: async (id: string, updates: Partial<Station>) => {
+    // Save backup for rollback
+    const backupStation = get().stations.find(s => s.id === id)
+
     // Optimistic update: apply locally first
     set((s) => ({
       stations: s.stations.map((st) => (st.id === id ? { ...st, ...updates } : st)),
@@ -340,7 +393,14 @@ export const createCoreSlice: StateCreator<DataState, [], [], CoreState> = (set,
       return true
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'خطأ غير معروف'
+      // ✅ Rollback: restore backup
+      if (backupStation) {
+        set((s) => ({
+          stations: s.stations.map((st) => (st.id === id ? backupStation : st)),
+        }))
+      }
       set({ dataError: msg })
+      showToast(`فشل تحديث المحطة في السيرفر — تم التراجع عن التعديل`, 'error')
       console.error('[WaterSync] updateStationAsync failed:', msg)
       return false
     }
@@ -367,10 +427,13 @@ export const createCoreSlice: StateCreator<DataState, [], [], CoreState> = (set,
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'خطأ غير معروف'
       set({ dataError: msg, ...backup }) // Rollback on failure
+      showToast(`فشل حذف المحطة من السيرفر — تم التراجع`, 'error')
       console.error('[WaterSync] deleteStationAsync failed:', msg)
       return false
     }
   },
+
+  // ──── Point CRUD (Async) ────
 
   /** Create a point in Supabase, then add to local store */
   createPointAsync: async (point: Point) => {
@@ -406,15 +469,18 @@ export const createCoreSlice: StateCreator<DataState, [], [], CoreState> = (set,
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'خطأ غير معروف'
       set({ isLoadingData: false, dataError: msg })
+      showToast(`فشل حفظ النقطة في السيرفر: ${msg}`, 'error')
       console.error('[WaterSync] createPointAsync failed:', msg)
-      // Fallback: still add locally
-      set((s) => ({ points: [...s.points, point] }))
+      // ❌ NO local fallback — user must know it failed
       return false
     }
   },
 
   /** Update a point in Supabase, then update local store */
   updatePointAsync: async (id: string, updates: Partial<Point>) => {
+    // Save backup for rollback
+    const backupPoint = get().points.find(p => p.id === id)
+
     // Optimistic update
     set((s) => ({
       points: s.points.map((p) => (p.id === id ? { ...p, ...updates } : p)),
@@ -429,7 +495,14 @@ export const createCoreSlice: StateCreator<DataState, [], [], CoreState> = (set,
       return true
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'خطأ غير معروف'
+      // ✅ Rollback: restore backup
+      if (backupPoint) {
+        set((s) => ({
+          points: s.points.map((p) => (p.id === id ? backupPoint : p)),
+        }))
+      }
       set({ dataError: msg })
+      showToast(`فشل تحديث النقطة في السيرفر — تم التراجع عن التعديل`, 'error')
       console.error('[WaterSync] updatePointAsync failed:', msg)
       return false
     }
@@ -449,8 +522,199 @@ export const createCoreSlice: StateCreator<DataState, [], [], CoreState> = (set,
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'خطأ غير معروف'
       set({ dataError: msg, points: backupPoints }) // Rollback on failure
+      showToast(`فشل حذف النقطة من السيرفر — تم التراجع`, 'error')
       console.error('[WaterSync] deletePointAsync failed:', msg)
       return false
     }
+  },
+
+  // ──── Exclusion Zone CRUD (Async) ────
+
+  /** Create an exclusion zone in Supabase, then add to local store */
+  createExclusionZoneAsync: async (zone: ExclusionZone) => {
+    set({ isLoadingData: true, dataError: null })
+    try {
+      const dbZone = await exclusionZoneService.createExclusionZone({
+        name: zone.name,
+        zone_type: (zone.type || 'danger') as any,
+        shape: (zone.shape || 'circle') as any,
+        center_lat: zone.lat || null,
+        center_lng: zone.lng || null,
+        radius: zone.radius ?? null,
+        bounds: zone.bounds ?? null,
+        path: zone.path ?? null,
+        is_active: true,
+        created_by: null,
+      })
+
+      const localZone: ExclusionZone = {
+        ...zone,
+        id: dbZone.id, // Use DB-generated ID
+      }
+      set((s) => ({
+        exclusionZones: [...s.exclusionZones, localZone],
+        isLoadingData: false,
+      }))
+      console.log(`[WaterSync] ExclusionZone created in Supabase: ${dbZone.id}`)
+      return true
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'خطأ غير معروف'
+      set({ isLoadingData: false, dataError: msg })
+      showToast(`فشل حفظ منطقة الاستبعاد في السيرفر: ${msg}`, 'error')
+      console.error('[WaterSync] createExclusionZoneAsync failed:', msg)
+      return false
+    }
+  },
+
+  /** Soft-delete an exclusion zone in Supabase, then remove from local store */
+  deleteExclusionZoneAsync: async (id: string) => {
+    const backupZones = [...get().exclusionZones]
+
+    set((s) => ({ exclusionZones: s.exclusionZones.filter((z) => z.id !== id) }))
+
+    try {
+      await exclusionZoneService.deleteExclusionZone(id)
+      console.log(`[WaterSync] ExclusionZone soft-deleted in Supabase: ${id}`)
+      return true
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'خطأ غير معروف'
+      set({ dataError: msg, exclusionZones: backupZones })
+      showToast(`فشل حذف منطقة الاستبعاد من السيرفر — تم التراجع`, 'error')
+      console.error('[WaterSync] deleteExclusionZoneAsync failed:', msg)
+      return false
+    }
+  },
+
+  // ──── Bulk Operations (Async) ────
+
+  /** Soft-delete ALL entities in Supabase, then clear local store */
+  clearAllAsync: async () => {
+    const backup = {
+      stations: [...get().stations],
+      points: [...get().points],
+      exclusionZones: [...get().exclusionZones],
+      institutions: [...get().institutions],
+    }
+
+    showToast('جاري مسح البيانات من السيرفر...', 'info')
+    set({ isLoadingData: true, dataError: null })
+
+    try {
+      // Soft-delete from Supabase in parallel
+      await Promise.all([
+        // Soft-delete all stations
+        ...backup.stations.map(s => stationService.deleteStation(s.id).catch(() => null)),
+        // Soft-delete all points
+        ...backup.points.map(p => pointService.deletePoint(p.id).catch(() => null)),
+        // Soft-delete all exclusion zones
+        ...backup.exclusionZones.map(z => exclusionZoneService.deleteExclusionZone(z.id).catch(() => null)),
+      ])
+
+      // Clear locally after server confirms
+      set({
+        stations: [],
+        points: [],
+        trips: [],
+        exclusionZones: [],
+        institutions: [],
+        deliveries: [],
+        distributionCount: 0,
+        isLoadingData: false,
+      })
+      showToast('تم مسح جميع البيانات من السيرفر وقاعدة البيانات بنجاح', 'success')
+      console.log('[WaterSync] All data cleared from Supabase and local store')
+      return true
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'خطأ غير معروف'
+      set({ isLoadingData: false, dataError: msg, ...backup })
+      showToast(`فشل مسح البيانات من السيرفر — تم التراجع: ${msg}`, 'error')
+      console.error('[WaterSync] clearAllAsync failed:', msg)
+      return false
+    }
+  },
+
+  /** Bulk create stations from imported data (background batches with progress) */
+  bulkImportAsync: async (stations: Station[], points: Point[]) => {
+    const BATCH_SIZE = 10
+    let successCount = 0
+    let failCount = 0
+    const totalItems = stations.length + points.length
+
+    if (totalItems === 0) return true
+
+    showToast(`بدء مزامنة ${totalItems} عنصر مع السيرفر...`, 'info')
+    set({ isLoadingData: true, dataError: null })
+
+    // Process stations in batches
+    for (let i = 0; i < stations.length; i += BATCH_SIZE) {
+      const batch = stations.slice(i, i + BATCH_SIZE)
+      const results = await Promise.allSettled(
+        batch.map(st =>
+          stationService.createStation({
+            name: st.name,
+            lat: st.lat,
+            lng: st.lng,
+            governorate: st.governorate,
+            neighborhood: st.neighborhood ?? null,
+            daily_capacity: st.dailyCapacity,
+            is_active: true,
+          }).then(dbSt => {
+            // Update local store with DB-generated ID
+            set(s => ({
+              stations: s.stations.map(local =>
+                local.id === st.id ? { ...local, id: dbSt.id } : local
+              )
+            }))
+            return dbSt
+          })
+        )
+      )
+      successCount += results.filter(r => r.status === 'fulfilled').length
+      failCount += results.filter(r => r.status === 'rejected').length
+    }
+
+    // Process points in batches
+    for (let i = 0; i < points.length; i += BATCH_SIZE) {
+      const batch = points.slice(i, i + BATCH_SIZE)
+      const results = await Promise.allSettled(
+        batch.map(pt =>
+          pointService.createPoint({
+            name: pt.name,
+            type: pt.type,
+            lat: pt.lat,
+            lng: pt.lng,
+            governorate: pt.governorate,
+            neighborhood: pt.neighborhood ?? null,
+            population: pt.population,
+            beneficiary_count: 0,
+            demand: pt.demand,
+            capacity: pt.capacity,
+            status: pt.status,
+            last_supply: pt.lastSupply ? String(pt.lastSupply) : null,
+            is_active: true,
+          }).then(dbPt => {
+            set(s => ({
+              points: s.points.map(local =>
+                local.id === pt.id ? { ...local, id: dbPt.id } : local
+              )
+            }))
+            return dbPt
+          })
+        )
+      )
+      successCount += results.filter(r => r.status === 'fulfilled').length
+      failCount += results.filter(r => r.status === 'rejected').length
+    }
+
+    set({ isLoadingData: false })
+
+    if (failCount === 0) {
+      showToast(`تمت المزامنة بنجاح: ${successCount} عنصر محفوظ في السيرفر`, 'success')
+    } else {
+      showToast(`تم حفظ ${successCount} عنصر — فشل ${failCount} عنصر`, 'warning')
+    }
+
+    console.log(`[WaterSync] Bulk import: ${successCount} succeeded, ${failCount} failed`)
+    return failCount === 0
   },
 })

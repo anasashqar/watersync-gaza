@@ -22,7 +22,7 @@ export function MapClickHandler() {
   const points = useDataStore((s) => s.points)
   const createStationAsync = useDataStore((s) => s.createStationAsync)
   const createPointAsync = useDataStore((s) => s.createPointAsync)
-  const addExclusionZone = useDataStore((s) => s.addExclusionZone)
+  const createExclusionZoneAsync = useDataStore((s) => s.createExclusionZoneAsync)
   const addNotification = useUIStore((s) => s.addNotification)
   const setActivePanel = useUIStore((s) => s.setActivePanel)
   
@@ -86,9 +86,13 @@ export function MapClickHandler() {
               [bounds.getNorthEast().lat, bounds.getNorthEast().lng]
             ] as [[number, number], [number, number]]
           }
-          addExclusionZone(zone)
+          createExclusionZoneAsync(zone).then(ok => {
+            if (ok) {
+              addNotification(`تمت إضافة منطقة استبعاد جديدة (محفوظة في السيرفر)`, 'success')
+            }
+            // Error toast is shown by coreSlice on failure
+          })
           useMapStore.getState().setLayerVisibility('exclusionZones', true)
-          addNotification(`تمت إضافة منطقة استبعاد جديدة`, 'success')
           setActivePanel('constraints')
         }
         setDrawStart(null)

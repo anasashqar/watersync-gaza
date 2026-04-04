@@ -78,7 +78,7 @@ export function StreetsLayer() {
                 const centerLoc = path[centerIdx]
                 const nameText = feature.properties.Name_AR || feature.properties.Name || 'شارع'
                 
-                useDataStore.getState().addExclusionZone({
+                useDataStore.getState().createExclusionZoneAsync({
                   id: `zone_street_${Date.now()}`,
                   name: `إغلاق: ${nameText}`,
                   type: 'danger',
@@ -87,10 +87,13 @@ export function StreetsLayer() {
                   active: true,
                   shape: 'street',
                   path: path
+                }).then(ok => {
+                  if (ok) {
+                    useUIStore.getState().addNotification(`تم إغلاق ${nameText} بنجاح (محفوظ في السيرفر)`, 'success')
+                  }
                 })
                 
                 mapStore.setLayerVisibility('exclusionZones', true)
-                useUIStore.getState().addNotification(`تم إغلاق ${nameText} بنجاح`, 'success')
                 useUIStore.getState().setActivePanel('constraints')
                 
                 if (!mapStore.editorMode) mapStore.setMode(null)

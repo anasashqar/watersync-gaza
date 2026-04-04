@@ -64,12 +64,17 @@ export interface CoreState {
   // ── Async CRUD — Supabase-backed ──
   fetchStationsFromSupabase: () => Promise<void>
   fetchPointsFromSupabase: () => Promise<void>
+  fetchExclusionZonesFromSupabase: () => Promise<void>
   createStationAsync: (station: Station) => Promise<boolean>
   updateStationAsync: (id: string, updates: Partial<Station>) => Promise<boolean>
   deleteStationAsync: (id: string) => Promise<boolean>
   createPointAsync: (point: Point) => Promise<boolean>
   updatePointAsync: (id: string, updates: Partial<Point>) => Promise<boolean>
   deletePointAsync: (id: string) => Promise<boolean>
+  createExclusionZoneAsync: (zone: ExclusionZone) => Promise<boolean>
+  deleteExclusionZoneAsync: (id: string) => Promise<boolean>
+  clearAllAsync: () => Promise<boolean>
+  bulkImportAsync: (stations: Station[], points: Point[]) => Promise<boolean>
 }
 
 export interface ReservationState {

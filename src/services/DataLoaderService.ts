@@ -48,13 +48,14 @@ export class DataLoaderService {
    * Non-blocking: errors are logged but don't crash the app.
    */
   static async loadFromSupabase(): Promise<void> {
-    const { fetchStationsFromSupabase, fetchPointsFromSupabase } = useDataStore.getState()
+    const { fetchStationsFromSupabase, fetchPointsFromSupabase, fetchExclusionZonesFromSupabase } = useDataStore.getState()
 
     try {
       // Fetch in parallel for speed
       await Promise.all([
         fetchStationsFromSupabase(),
         fetchPointsFromSupabase(),
+        fetchExclusionZonesFromSupabase(),
       ])
       console.log('[OK] Supabase data loaded successfully')
     } catch (err) {
