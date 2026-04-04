@@ -9,7 +9,7 @@ import { ZONE_TYPES } from '@/lib/constants/colors'
 
 export function ExclusionZonesLayer() {
   const exclusionZones = useDataStore((s) => s.exclusionZones)
-  const removeZone = useDataStore((s) => s.removeExclusionZone)
+  const removeZone = useDataStore((s) => s.deleteExclusionZoneAsync)
   const visible = useMapStore((s) => s.layerVisibility.exclusionZones)
 
   if (!visible) return null

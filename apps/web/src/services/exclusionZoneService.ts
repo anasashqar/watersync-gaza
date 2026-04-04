@@ -36,7 +36,7 @@ export async function getExclusionZones(): Promise<DbExclusionZone[]> {
 
 /** Create a new exclusion zone. */
 export async function createExclusionZone(
-  data: InsertRow<DbExclusionZone>
+  data: InsertRow<'exclusion_zones'>
 ): Promise<DbExclusionZone> {
   const { data: created, error } = await supabase
     .from('exclusion_zones')

@@ -5,7 +5,7 @@
  * Based on FEATURES.md F4.2 (الجدولة الأسبوعية).
  */
 
-import { supabase } from '@/lib/supabase';
+// import { supabase } from '@/lib/supabase'; // TODO: uncomment when implementing
 import type { WeeklyPlan, InsertRow, UpdateRow } from '@watersync/shared';
 
 // ============================================
@@ -13,19 +13,19 @@ import type { WeeklyPlan, InsertRow, UpdateRow } from '@watersync/shared';
 // ============================================
 
 /** Get weekly plans for the current organization. */
-export async function getWeeklyPlans(orgId: string): Promise<WeeklyPlan[]> {
+export async function getWeeklyPlans(_orgId: string): Promise<WeeklyPlan[]> {
   // TODO: Implement with org_id filter
   throw new Error('Not implemented');
 }
 
 /** Get a specific week's plan. */
-export async function getWeeklyPlanByWeek(orgId: string, weekStart: string): Promise<WeeklyPlan | null> {
+export async function getWeeklyPlanByWeek(_orgId: string, _weekStart: string): Promise<WeeklyPlan | null> {
   // TODO: Implement with org_id + week_start filter
   throw new Error('Not implemented');
 }
 
 /** Get the current week's summary. */
-export async function getWeekSummary(orgId: string): Promise<{
+export async function getWeekSummary(_orgId: string): Promise<{
   totalTrips: number;
   completedTrips: number;
   coveredPoints: number;
@@ -40,25 +40,25 @@ export async function getWeekSummary(orgId: string): Promise<{
 // ============================================
 
 /** Create a new weekly plan. */
-export async function createWeeklyPlan(data: InsertRow<WeeklyPlan>): Promise<WeeklyPlan> {
+export async function createWeeklyPlan(_data: InsertRow<'weekly_plans'>): Promise<WeeklyPlan> {
   // TODO: Validate with WeeklyPlanSchema, insert with status='draft'
   throw new Error('Not implemented');
 }
 
 /** Update a weekly plan's data. */
-export async function updatePlan(data: UpdateRow<WeeklyPlan>): Promise<WeeklyPlan> {
+export async function updatePlan(_data: UpdateRow<'weekly_plans'>): Promise<WeeklyPlan> {
   // TODO: Validate and update (only if status='draft')
   throw new Error('Not implemented');
 }
 
 /** Approve a draft plan (ready for execution). */
-export async function approvePlan(planId: string): Promise<WeeklyPlan> {
+export async function approvePlan(_planId: string): Promise<WeeklyPlan> {
   // TODO: Update status to 'approved'
   throw new Error('Not implemented');
 }
 
 /** Generate daily trips from an approved plan. */
-export async function generateTripsFromPlan(planId: string): Promise<number> {
+export async function generateTripsFromPlan(_planId: string): Promise<number> {
   // TODO: Read plan_data, create trip records for each day
   // TODO: Return count of generated trips
   return 0;

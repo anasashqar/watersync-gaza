@@ -1,4 +1,4 @@
-﻿import { create } from "zustand";
+import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import {
   signIn,
@@ -11,7 +11,7 @@ import type { AuthUser } from "@watersync/shared";
 // Role & Organization Types
 // ============================================
 
-/** System roles ظ¤ matches SPEC.md personas */
+/** System roles — matches SPEC.md personas */
 export type UserRole = "admin" | "ngo" | "driver";
 
 /** NGO organization data from Supabase */
@@ -64,7 +64,7 @@ interface AuthState {
   // NGO data (loaded from Supabase)
   registeredNGOs: NGOOrganization[];
 
-  // Actions ظ¤ now async via Supabase
+  // Actions — now async via Supabase
   login: (username: string, password: string) => Promise<boolean>;
   logout: () => Promise<void>;
 
@@ -115,7 +115,7 @@ export const useAuthStore = create<AuthState>()(
       // NGO registry
       registeredNGOs: [],
 
-      // ظ¤ظ¤ظ¤ Login via Supabase Auth ظ¤ظ¤ظ¤
+      // ─── Login via Supabase Auth ───
       login: async (username: string, password: string) => {
         set({ isLoading: true });
         try {
@@ -138,7 +138,7 @@ export const useAuthStore = create<AuthState>()(
         }
       },
 
-      // ظ¤ظ¤ظ¤ Logout ظ¤ clear state immediately, Supabase cleanup in background ظ¤ظ¤ظ¤
+      // ─── Logout — clear state immediately, Supabase cleanup in background ───
       logout: async () => {
         // 1. Clear local auth state IMMEDIATELY (UI updates first)
         set({
@@ -159,11 +159,11 @@ export const useAuthStore = create<AuthState>()(
 
         // 3. Call Supabase signOut in background (non-blocking)
         supabaseSignOut().catch(() => {
-          // Ignore errors ظ¤ local state already cleared
+          // Ignore errors — local state already cleared
         });
       },
 
-      // ظ¤ظ¤ظ¤ Initialize session on app startup ظ¤ظ¤ظ¤
+      // ─── Initialize session on app startup ───
       initSession: async () => {
         set({ isLoading: true });
         try {

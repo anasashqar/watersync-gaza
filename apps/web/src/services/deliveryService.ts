@@ -7,7 +7,7 @@
  * Based on FEATURES.md F3.3 (توثيق التسليم الفوري).
  */
 
-import { supabase } from '@/lib/supabase';
+// import { supabase } from '@/lib/supabase'; // TODO: uncomment when implementing
 import type { Delivery, InsertRow } from '@watersync/shared';
 
 // ============================================
@@ -15,21 +15,21 @@ import type { Delivery, InsertRow } from '@watersync/shared';
 // ============================================
 
 /** Get deliveries for a specific trip. */
-export async function getDeliveriesByTrip(tripId: string): Promise<Delivery[]> {
+export async function getDeliveriesByTrip(_tripId: string): Promise<Delivery[]> {
   // TODO: Implement with trip_id filter
   throw new Error('Not implemented');
 }
 
 /** Get deliveries for the current organization. */
-export async function getDeliveriesByOrg(orgId: string): Promise<Delivery[]> {
+export async function getDeliveriesByOrg(_orgId: string): Promise<Delivery[]> {
   // TODO: Implement with org_id filter
   throw new Error('Not implemented');
 }
 
 /** Get deliveries for a date range (for reports). */
 export async function getDeliveriesByDateRange(
-  startDate: string,
-  endDate: string
+  _startDate: string,
+  _endDate: string
 ): Promise<Delivery[]> {
   // TODO: Implement with date range filter on created_at
   throw new Error('Not implemented');
@@ -44,7 +44,7 @@ export async function getDeliveriesByDateRange(
  * Saves locally first (IndexedDB), then syncs to Supabase.
  * GPS coordinates and timestamp captured automatically.
  */
-export async function recordDelivery(data: InsertRow<Delivery>): Promise<Delivery> {
+export async function recordDelivery(_data: InsertRow<'deliveries'>): Promise<Delivery> {
   // TODO: Save to local IndexedDB immediately
   // TODO: Add to sync queue for later push
   // TODO: Return the local record
@@ -52,13 +52,13 @@ export async function recordDelivery(data: InsertRow<Delivery>): Promise<Deliver
 }
 
 /** Verify a delivered record (NGO/Admin). */
-export async function verifyDelivery(deliveryId: string): Promise<Delivery> {
+export async function verifyDelivery(_deliveryId: string): Promise<Delivery> {
   // TODO: Update status to 'verified'
   throw new Error('Not implemented');
 }
 
 /** Cancel a delivery. */
-export async function cancelDelivery(deliveryId: string): Promise<Delivery> {
+export async function cancelDelivery(_deliveryId: string): Promise<Delivery> {
   // TODO: Update status to 'cancelled'
   throw new Error('Not implemented');
 }
@@ -68,7 +68,7 @@ export async function cancelDelivery(deliveryId: string): Promise<Delivery> {
 // ============================================
 
 /** Batch sync pending deliveries to Supabase. */
-export async function batchSyncDeliveries(deliveries: InsertRow<Delivery>[]): Promise<number> {
+export async function batchSyncDeliveries(_deliveries: InsertRow<'deliveries'>[]): Promise<number> {
   // TODO: Batch upsert to Supabase
   // TODO: Return count of successfully synced records
   return 0;

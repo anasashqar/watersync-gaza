@@ -124,10 +124,10 @@ export async function signIn(credentials: LoginCredentials): Promise<AuthSession
     user: {
       id: authData.user.id,
       email: authData.user.email ?? email,
-      role: profile.role,
+      role: profile.role as UserRole,
       full_name: profile.full_name,
       org_id: profile.org_id,
-      is_active: profile.is_active,
+      is_active: profile.is_active ?? true,
     },
   };
 }
@@ -172,10 +172,10 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
     return {
       id: session.user.id,
       email: session.user.email ?? '',
-      role: profile.role,
+      role: profile.role as UserRole,
       full_name: profile.full_name,
       org_id: profile.org_id,
-      is_active: profile.is_active,
+      is_active: profile.is_active ?? true,
     };
   } catch {
     // Profile missing or error — return null (session exists but incomplete)
@@ -210,10 +210,10 @@ export async function getSession(): Promise<AuthSession | null> {
       user: {
         id: session.user.id,
         email: session.user.email ?? '',
-        role: profile.role,
+        role: profile.role as UserRole,
         full_name: profile.full_name,
         org_id: profile.org_id,
-        is_active: profile.is_active,
+        is_active: profile.is_active ?? true,
       },
     };
   } catch {
@@ -254,10 +254,10 @@ export function onAuthStateChange(
           user: {
             id: session.user.id,
             email: session.user.email ?? '',
-            role: profile.role,
+            role: profile.role as UserRole,
             full_name: profile.full_name,
             org_id: profile.org_id,
-            is_active: profile.is_active,
+            is_active: profile.is_active ?? true,
           },
         });
       } catch {

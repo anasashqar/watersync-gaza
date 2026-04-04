@@ -71,7 +71,7 @@ export async function getStationsByGovernorate(governorate: string): Promise<DbS
 // ============================================
 
 /** Create a new station. */
-export async function createStation(data: InsertRow<DbStation>): Promise<DbStation> {
+export async function createStation(data: InsertRow<'stations'>): Promise<DbStation> {
   const { data: created, error } = await supabase
     .from('stations')
     .insert({
@@ -95,7 +95,7 @@ export async function createStation(data: InsertRow<DbStation>): Promise<DbStati
 }
 
 /** Update an existing station. */
-export async function updateStation(data: UpdateRow<DbStation>): Promise<DbStation> {
+export async function updateStation(data: UpdateRow<'stations'>): Promise<DbStation> {
   const { id, ...updates } = data;
 
   const { data: updated, error } = await supabase

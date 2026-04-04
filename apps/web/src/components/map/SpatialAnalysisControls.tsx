@@ -33,7 +33,7 @@ export function SpatialAnalysisControls() {
   const addNotification = useUIStore((s) => s.addNotification)
   const stations = useDataStore((s) => s.stations)
   const points = useDataStore((s) => s.points)
-  const addStation = useDataStore((s) => s.addStation)
+  const createStationAsync = useDataStore((s) => s.createStationAsync)
   const graph = useMapStore((s) => s.graph)
   const bufferZoneFeature = useMapStore((s) => s.bufferZoneFeature)
   const map = useMapStore((s) => s.map)
@@ -192,7 +192,7 @@ export function SpatialAnalysisControls() {
     const neigh = findNeigh ? (findNeigh(sug.lat, sug.lng) || 'غير محدد') : 'غير محدد'
     const gov = findGov ? (findGov(sug.lat, sug.lng) || 'غير محدد') : 'غير محدد'
 
-    addStation({
+    createStationAsync({
       id: `st_ai_${Date.now()}`,
       name: `محطة مقترحة (AI)`,
       lat: sug.lat,
@@ -204,8 +204,12 @@ export function SpatialAnalysisControls() {
       governorate: gov,
       neighborhood: neigh,
       trucks: 0
+    }).then(ok => {
+      addNotification(
+        ok ? 'تم اعتماد وإنشاء المحطة المقترحة في ' + neigh + ' (محفوظة)' : 'تم إنشاء المحطة محلياً فقط',
+        ok ? 'success' : 'warning'
+      )
     })
-    addNotification('تم اعتماد وإنشاء المحطة المقترحة في ' + neigh, 'success')
     setShowAi(false)
     setAiSuggestions([])
   }

@@ -87,7 +87,7 @@ export async function getPointsByGovernorate(governorate: string): Promise<DbPoi
 // ============================================
 
 /** Create a new distribution point. */
-export async function createPoint(data: InsertRow<DbPoint>): Promise<DbPoint> {
+export async function createPoint(data: InsertRow<'points'>): Promise<DbPoint> {
   const { data: created, error } = await supabase
     .from('points')
     .insert({
@@ -117,7 +117,7 @@ export async function createPoint(data: InsertRow<DbPoint>): Promise<DbPoint> {
 }
 
 /** Update an existing point. */
-export async function updatePoint(data: UpdateRow<DbPoint>): Promise<DbPoint> {
+export async function updatePoint(data: UpdateRow<'points'>): Promise<DbPoint> {
   const { id, ...updates } = data;
 
   const { data: updated, error } = await supabase

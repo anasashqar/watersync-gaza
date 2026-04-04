@@ -68,7 +68,7 @@ export async function getOrganizationsByStatus(status: Organization['status']): 
 // ============================================
 
 /** Submit a new organization application. */
-export async function createOrganization(data: InsertRow<Organization>): Promise<Organization> {
+export async function createOrganization(data: InsertRow<'organizations'>): Promise<Organization> {
   const insertData = {
     ...data,
     status: 'pending' as const,

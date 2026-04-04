@@ -7,7 +7,7 @@
  * Based on SPEC.md Sync Engine Design.
  */
 
-import { supabase } from '@/lib/supabase';
+// import { supabase } from '@/lib/supabase'; // TODO: uncomment when implementing
 import type { SyncRecord, SyncState, SyncEvent } from '@watersync/shared';
 
 // ============================================
@@ -73,7 +73,7 @@ export class SyncEngine {
   // ============================================
 
   /** Add a record to the offline sync queue. */
-  async enqueue(record: Omit<SyncRecord, 'id' | 'synced' | 'retries' | 'last_error'>): Promise<void> {
+  async enqueue(_record: Omit<SyncRecord, 'id' | 'synced' | 'retries' | 'last_error'>): Promise<void> {
     // TODO: Save to IndexedDB sync_queue store
     throw new Error('Not implemented');
   }
@@ -95,6 +95,7 @@ export class SyncEngine {
   // ============================================
 
   /** Resolve conflicts using Server Wins strategy. */
+  // @ts-expect-error — will be called when sync is implemented
   private async resolveConflicts(): Promise<void> {
     // TODO: Compare local vs remote timestamps
     // TODO: Server data wins, log conflict to audit_log
@@ -119,6 +120,7 @@ export class SyncEngine {
   }
 
   /** Emit a sync event to all listeners. */
+  // @ts-expect-error — will be called when sync is implemented
   private emit(event: SyncEvent): void {
     this.listeners.forEach(l => l(event));
   }

@@ -86,7 +86,7 @@ interface DriverStore {
 // Store Implementation
 // ============================================
 
-export const useDriverStore = create<DriverStore>((set, get) => ({
+export const useDriverStore = create<DriverStore>((set) => ({
   // Initial state
   drivers: [],
   loading: false,

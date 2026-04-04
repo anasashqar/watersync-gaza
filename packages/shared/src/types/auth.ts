@@ -55,23 +55,8 @@ export interface LoginCredentials {
   password: string;
 }
 
-/** Input for creating a new driver account (by NGO) */
-export interface CreateDriverInput {
-  full_name: string;
-  phone: string;
-  username: string;
-  password: string;
-  truck_plate?: string;
-  truck_capacity?: number;
-}
-
-/** Input for creating a new organization (NGO application) */
-export interface CreateOrganizationInput {
-  name: string;
-  contact_phone: string;
-  contact_name: string;
-  operating_area?: string;
-}
+// CreateDriverInput and CreateOrganizationInput are defined via
+// Zod inference in validation/auth.ts — single source of truth.
 
 // ============================================
 // Auth State (for stores / state management)

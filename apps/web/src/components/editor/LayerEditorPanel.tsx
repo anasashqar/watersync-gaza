@@ -41,16 +41,19 @@ export function LayerEditorPanel({ onClose, initialTab = 'tools' }: { onClose: (
   const stations = useDataStore(s => s.stations)
   const points = useDataStore(s => s.points)
   const exclusionZones = useDataStore(s => s.exclusionZones)
-  const updateStation = useDataStore(s => s.updateStation)
-  const removeStation = useDataStore(s => s.removeStation)
-  const updatePoint = useDataStore(s => s.updatePoint)
-  const removePoint = useDataStore(s => s.removePoint)
-  const addStation = useDataStore(s => s.addStation)
-  const addPoint = useDataStore(s => s.addPoint)
+  const createStationAsync = useDataStore(s => s.createStationAsync)
+  const createPointAsync = useDataStore(s => s.createPointAsync)
   const setStations = useDataStore(s => s.setStations)
   const setPoints = useDataStore(s => s.setPoints)
   const setExclusionZones = useDataStore(s => s.setExclusionZones)
-  const clearAll = useDataStore(s => s.clearAll)
+  const clearAllAsync = useDataStore(s => s.clearAllAsync)
+  const bulkImportAsync = useDataStore(s => s.bulkImportAsync)
+  const isLoadingData = useDataStore(s => s.isLoadingData)
+  // Async CRUD (Supabase-backed)
+  const deleteStationAsync = useDataStore(s => s.deleteStationAsync)
+  const deletePointAsync = useDataStore(s => s.deletePointAsync)
+  const updateStationAsync = useDataStore(s => s.updateStationAsync)
+  const updatePointAsync = useDataStore(s => s.updatePointAsync)
   const addNotification = useUIStore(s => s.addNotification)
   const flyTo = useMapStore(s => s.flyTo)
   const mode = useMapStore(s => s.mode)
@@ -72,6 +75,8 @@ export function LayerEditorPanel({ onClose, initialTab = 'tools' }: { onClose: (
   const [osmLoading, setOsmLoading] = useState(false)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [collapsed, setCollapsed] = useState(false)
+  const [showClearConfirm, setShowClearConfirm] = useState(false)
+  const [clearConfirmText, setClearConfirmText] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
 
   // ═══ Enable editor mode on mount, disable on close ═══
@@ -104,17 +109,27 @@ export function LayerEditorPanel({ onClose, initialTab = 'tools' }: { onClose: (
   }, [points, search, statusFilter, typeFilter, sortDir])
 
   // ═══ Handlers ═══
-  const handleDelete = (id: string, type: 'station' | 'point') => {
-    type === 'station' ? removeStation(id) : removePoint(id)
-    addNotification(`تم حذف ${type === 'station' ? 'المحطة' : 'النقطة'}`, 'info')
+  const handleDelete = async (id: string, type: 'station' | 'point') => {
+    const label = type === 'station' ? 'المحطة' : 'النقطة'
+    const success = type === 'station'
+      ? await deleteStationAsync(id)
+      : await deletePointAsync(id)
+    if (success) {
+      addNotification(`تم حذف ${label} من قاعدة البيانات`, 'success')
+    } else {
+      addNotification(`فشل حذف ${label} من السيرفر — تم الحذف محلياً فقط`, 'warning')
+    }
     if (editId === id) setEditId(null)
     selectedIds.delete(id); setSelectedIds(new Set(selectedIds))
   }
 
-  const handleBulkDelete = () => {
+  const handleBulkDelete = async () => {
     if (selectedIds.size === 0) return
     const t = tab === 'stations' ? 'station' : 'point'
-    selectedIds.forEach(id => t === 'station' ? removeStation(id) : removePoint(id))
+    const promises = Array.from(selectedIds).map(id =>
+      t === 'station' ? deleteStationAsync(id) : deletePointAsync(id)
+    )
+    await Promise.all(promises)
     addNotification(`تم حذف ${selectedIds.size} عنصر`, 'info')
     setSelectedIds(new Set()); setEditId(null)
   }
@@ -143,13 +158,16 @@ export function LayerEditorPanel({ onClose, initialTab = 'tools' }: { onClose: (
           })
         }
 
+        let importedStations: any[] = []
+        let importedPoints: any[] = []
+
         if (data.stations?.length) { 
           const valid = filterItems(data.stations)
-          setStations(valid); n += valid.length 
+          setStations(valid); importedStations = valid; n += valid.length 
         }
         if (data.points?.length) { 
           const valid = filterItems(data.points)
-          setPoints(valid); n += valid.length 
+          setPoints(valid); importedPoints = valid; n += valid.length 
         }
         if (data.exclusionZones?.length) { 
           const valid = filterItems(data.exclusionZones as ExclusionZone[])
@@ -157,14 +175,19 @@ export function LayerEditorPanel({ onClose, initialTab = 'tools' }: { onClose: (
         }
         if (Array.isArray(data) && data[0]?.lat) {
           const valid = filterItems(data)
-          if (data[0].dailyCapacity !== undefined) { setStations(valid); n += valid.length }
-          else { setPoints(valid); n += valid.length }
+          if (data[0].dailyCapacity !== undefined) { setStations(valid); importedStations = valid; n += valid.length }
+          else { setPoints(valid); importedPoints = valid; n += valid.length }
         }
 
         if (skipped > 0) {
-          addNotification(`تم استيراد ${n} عنصر، وتجاهل ${skipped} عناصر خارج حدود الأحياء`, 'warning')
+          addNotification(`تم استيراد ${n} عنصر محلياً، وتجاهل ${skipped} عناصر خارج حدود الأحياء — جاري المزامنة...`, 'info')
         } else {
-          addNotification(`تم استيراد ${n} عنصر بنجاح`, 'success')
+          addNotification(`تم استيراد ${n} عنصر محلياً — جاري المزامنة مع السيرفر...`, 'info')
+        }
+
+        // Background sync with Supabase in batches
+        if (importedStations.length > 0 || importedPoints.length > 0) {
+          bulkImportAsync(importedStations, importedPoints)
         }
       } catch { addNotification('خطأ في قراءة ملف JSON', 'error') }
     }
@@ -215,22 +238,21 @@ export function LayerEditorPanel({ onClose, initialTab = 'tools' }: { onClose: (
     const name = r.display_name.split(',')[0]
 
     if (as === 'station') {
-      addStation({
+      createStationAsync({
         id: `stn_osm_${Date.now()}`, name, lat, lng,
         governorate: gov, neighborhood: neigh, dailyCapacity: 0, usedCapacity: 0, remainingCapacity: 0,
         institutions: [], trucks: 0,
-      })
+      }).then(ok => addNotification(ok ? `تم إضافة "${name}" في ${neigh} (محفوظة)` : `تم إضافة "${name}" محلياً`, ok ? 'success' : 'warning'))
     } else {
-      addPoint({
+      createPointAsync({
         id: `pt_osm_${Date.now()}`, name, type: 'residential', lat, lng,
         governorate: gov, neighborhood: neigh, population: 0, demand: TRUCK_CAPACITY,
         capacity: TRUCK_CAPACITY, currentFill: 0, remainingCapacity: TRUCK_CAPACITY,
         totalReceived: 0, status: 'critical', lastSupply: null, stationId: null,
         visitedByTrucks: [], missedCount: 0,
         reservedBy: null, reservedAt: null, reservedUntil: null, reservationStatus: 'available',
-      })
+      }).then(ok => addNotification(ok ? `تم إضافة "${name}" في ${neigh} (محفوظة)` : `تم إضافة "${name}" محلياً`, ok ? 'success' : 'warning'))
     }
-    addNotification(`تم إضافة "${name}" في ${neigh}`, 'success')
     flyTo?.(lat, lng)
   }
 
@@ -256,14 +278,21 @@ export function LayerEditorPanel({ onClose, initialTab = 'tools' }: { onClose: (
           })
         }
 
-        if (d.stations) { const v = filterItems(d.stations); setStations(v); c += v.length }
-        if (d.points) { const v = filterItems(d.points); setPoints(v); c += v.length }
+        let importedStations: any[] = []
+        let importedPoints: any[] = []
+        if (d.stations) { const v = filterItems(d.stations); setStations(v); importedStations = v; c += v.length }
+        if (d.points) { const v = filterItems(d.points); setPoints(v); importedPoints = v; c += v.length }
         if (d.exclusionZones) { const v = filterItems(d.exclusionZones as ExclusionZone[]); setExclusionZones(v); c += v.length }
         
         if (skipped > 0) {
-          addNotification(`تم استيراد ${c} عنصر، وتجاهل ${skipped} عناصر خارج حدود الأحياء`, 'warning')
+          addNotification(`تم استيراد ${c} عنصر محلياً، وتجاهل ${skipped} عناصر — جاري المزامنة...`, 'info')
         } else {
-          addNotification(`تم استيراد ${c} عنصر`, 'success')
+          addNotification(`تم استيراد ${c} عنصر محلياً — جاري المزامنة...`, 'info')
+        }
+
+        // Background sync with Supabase
+        if (importedStations.length > 0 || importedPoints.length > 0) {
+          bulkImportAsync(importedStations, importedPoints)
         }
       } catch { addNotification('خطأ في تنسيق الملف المسحب', 'error') }
     }
@@ -312,6 +341,7 @@ export function LayerEditorPanel({ onClose, initialTab = 'tools' }: { onClose: (
       }}>
         <Edit3 size={18} />
         <span style={{ fontSize: '0.92rem', fontWeight: 700, flex: 1 }}>محرر الطبقات</span>
+        {isLoadingData && <div style={{ width: 14, height: 14, border: '2px solid rgba(255,255,255,0.3)', borderTopColor: '#fff', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />}
         <HdrBtn icon={<ChevronRight size={14} />} onClick={() => setCollapsed(true)} tip="تصغير" />
         <HdrBtn icon={<X size={14} />} onClick={handleClose} tip="إغلاق" />
       </div>
@@ -393,38 +423,115 @@ export function LayerEditorPanel({ onClose, initialTab = 'tools' }: { onClose: (
 
             {/* Clear Data */}
             <Section title="مسح النظام">
-              <button onClick={() => {
-                if(window.confirm('هل أنت متأكد من مسح جميع البيانات (محطات، نقاط، مناطق خطرة، رحلات)؟ هذه العملية لا يمكن التراجع عنها.')) {
-                  clearAll();
-                  
-                  // Reset map layers and boundaries to default
-                  const mapStore = useMapStore.getState();
-                  mapStore.setLayerVisibility('gov', true);
-                  mapStore.setLayerVisibility('neigh', true);
-                  mapStore.setLayerVisibility('bufferZone', true);
-                  mapStore.setLayerVisibility('streets', false);
-                  
-                  if (mapStore.map) {
-                    // GAZA_BOUNDS approximate
-                    mapStore.map.flyToBounds([
-                      [31.2, 34.2],
-                      [31.6, 34.6]
-                    ], { duration: 1.5 });
-                  }
+              {!showClearConfirm ? (
+                <button onClick={() => { setShowClearConfirm(true); setClearConfirmText('') }} style={{
+                  padding: '8px 10px', borderRadius: 8, fontSize: '0.75rem', fontWeight: 600,
+                  fontFamily: 'inherit', cursor: 'pointer', transition: 'all 0.2s',
+                  background: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.4)',
+                  color: 'rgb(239, 68, 68)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: '100%'
+                }}
+                onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(239, 68, 68, 0.15)'; e.currentTarget.style.borderColor = 'rgb(239, 68, 68)' }}
+                onMouseLeave={(e) => { e.currentTarget.style.background = 'rgba(239, 68, 68, 0.1)'; e.currentTarget.style.borderColor = 'rgba(239, 68, 68, 0.4)' }}
+                >
+                  <Trash2 size={16} /> مسح جميع البيانات بأمان
+                </button>
+              ) : (
+                <div style={{
+                  background: 'rgba(239, 68, 68, 0.06)', border: '1.5px solid rgba(239, 68, 68, 0.35)',
+                  borderRadius: 10, padding: 12, display: 'flex', flexDirection: 'column', gap: 10,
+                  animation: 'fadeIn 0.25s ease',
+                }}>
+                  {/* Warning Header */}
+                  <div style={{
+                    display: 'flex', alignItems: 'center', gap: 8,
+                    color: '#ef4444', fontSize: '0.78rem', fontWeight: 700,
+                  }}>
+                    <AlertTriangle size={16} />
+                    <span>تحذير: عملية لا يمكن التراجع عنها</span>
+                  </div>
 
-                  addNotification('تم مسح جميع البيانات والعودة للوضع الافتراضي', 'success');
-                }
-              }} style={{
-                padding: '8px 10px', borderRadius: 8, fontSize: '0.75rem', fontWeight: 600,
-                fontFamily: 'inherit', cursor: 'pointer', transition: 'all 0.2s',
-                background: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.4)',
-                color: 'rgb(239, 68, 68)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: '100%'
-              }}
-              onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(239, 68, 68, 0.15)'; e.currentTarget.style.borderColor = 'rgb(239, 68, 68)' }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = 'rgba(239, 68, 68, 0.1)'; e.currentTarget.style.borderColor = 'rgba(239, 68, 68, 0.4)' }}
-              >
-                <Trash2 size={16} /> مسح جميع البيانات بأمان
-              </button>
+                  {/* Description */}
+                  <div style={{
+                    fontSize: '0.72rem', color: 'var(--text-muted)', lineHeight: 1.6,
+                  }}>
+                    سيتم حذف جميع البيانات (محطات، نقاط، مناطق خطرة، رحلات) من السيرفر وقاعدة البيانات المحلية نهائياً.
+                  </div>
+
+                  {/* Confirmation Input */}
+                  <div>
+                    <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text)', marginBottom: 4 }}>
+                      اكتب <span style={{ color: '#ef4444', fontWeight: 800, letterSpacing: '0.5px' }}>تأكيد</span> للمتابعة
+                    </div>
+                    <input
+                      value={clearConfirmText}
+                      onChange={e => setClearConfirmText(e.target.value)}
+                      placeholder="اكتب هنا: تأكيد"
+                      autoFocus
+                      dir="rtl"
+                      style={{
+                        ...inputSt,
+                        borderColor: clearConfirmText === 'تأكيد' ? '#22c55e' : 'rgba(239, 68, 68, 0.4)',
+                        background: clearConfirmText === 'تأكيد' ? 'rgba(34, 197, 94, 0.06)' : 'var(--bg-elevated)',
+                        textAlign: 'center', fontWeight: 700, fontSize: '0.82rem', letterSpacing: '1px',
+                        transition: 'all 0.3s ease',
+                      }}
+                    />
+                  </div>
+
+                  {/* Action Buttons */}
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button
+                      disabled={clearConfirmText !== 'تأكيد'}
+                      onClick={() => {
+                        clearAllAsync();
+
+                        // Reset map layers and boundaries to default
+                        const mapStore = useMapStore.getState();
+                        mapStore.setLayerVisibility('gov', true);
+                        mapStore.setLayerVisibility('neigh', true);
+                        mapStore.setLayerVisibility('bufferZone', true);
+                        mapStore.setLayerVisibility('streets', false);
+
+                        if (mapStore.map) {
+                          mapStore.map.flyToBounds([
+                            [31.2, 34.2],
+                            [31.6, 34.6]
+                          ], { duration: 1.5 });
+                        }
+
+                        addNotification('تم مسح جميع البيانات والعودة للوضع الافتراضي', 'success');
+                        setShowClearConfirm(false);
+                        setClearConfirmText('');
+                      }}
+                      style={{
+                        flex: 1, padding: '8px 10px', borderRadius: 8, fontSize: '0.75rem', fontWeight: 700,
+                        fontFamily: 'inherit', cursor: clearConfirmText === 'تأكيد' ? 'pointer' : 'not-allowed',
+                        transition: 'all 0.3s ease', border: 'none',
+                        background: clearConfirmText === 'تأكيد'
+                          ? 'linear-gradient(135deg, #dc2626, #b91c1c)'
+                          : 'rgba(239, 68, 68, 0.15)',
+                        color: clearConfirmText === 'تأكيد' ? '#fff' : 'rgba(239, 68, 68, 0.4)',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+                        boxShadow: clearConfirmText === 'تأكيد' ? '0 4px 14px rgba(239, 68, 68, 0.35)' : 'none',
+                        transform: clearConfirmText === 'تأكيد' ? 'scale(1)' : 'scale(0.98)',
+                      }}
+                    >
+                      <Trash2 size={14} /> مسح نهائي
+                    </button>
+                    <button
+                      onClick={() => { setShowClearConfirm(false); setClearConfirmText('') }}
+                      style={{
+                        padding: '8px 14px', borderRadius: 8, fontSize: '0.75rem', fontWeight: 600,
+                        fontFamily: 'inherit', cursor: 'pointer', transition: 'all 0.2s',
+                        background: 'var(--bg-elevated)', border: '1px solid var(--glass-border)',
+                        color: 'var(--text)',
+                      }}
+                    >
+                      إلغاء
+                    </button>
+                  </div>
+                </div>
+              )}
             </Section>
 
             {/* OSM Search */}
@@ -489,7 +596,7 @@ export function LayerEditorPanel({ onClose, initialTab = 'tools' }: { onClose: (
               <StationCard key={st.id} station={st}
                 editing={editId === st.id} selected={selectedIds.has(st.id)}
                 onEdit={() => setEditId(editId === st.id ? null : st.id)}
-                onUpdate={u => { updateStation(st.id, u); addNotification('تم التحديث', 'success') }}
+                onUpdate={u => { updateStationAsync(st.id, u).then(ok => addNotification(ok ? 'تم التحديث في قاعدة البيانات' : 'تم التحديث محلياً فقط', ok ? 'success' : 'warning')) }}
                 onDelete={() => handleDelete(st.id, 'station')}
                 onFlyTo={() => flyTo?.(st.lat, st.lng)}
                 onSelect={() => toggleSelect(st.id)}
@@ -519,7 +626,7 @@ export function LayerEditorPanel({ onClose, initialTab = 'tools' }: { onClose: (
               <PointCard key={pt.id} point={pt}
                 editing={editId === pt.id} selected={selectedIds.has(pt.id)}
                 onEdit={() => setEditId(editId === pt.id ? null : pt.id)}
-                onUpdate={u => { updatePoint(pt.id, u); addNotification('تم التحديث', 'success') }}
+                onUpdate={u => { updatePointAsync(pt.id, u).then(ok => addNotification(ok ? 'تم التحديث في قاعدة البيانات' : 'تم التحديث محلياً فقط', ok ? 'success' : 'warning')) }}
                 onDelete={() => handleDelete(pt.id, 'point')}
                 onFlyTo={() => flyTo?.(pt.lat, pt.lng)}
                 onSelect={() => toggleSelect(pt.id)}
