@@ -1,12 +1,18 @@
 import { useDataStore } from '@/stores/useDataStore'
 import { useMapStore } from '@/stores/useMapStore'
+import { useAuthStore } from '@/stores/useAuthStore'
 
 /**
  * Service to load initial data into the application state.
+ *
+ * On startup:
+ * 1. If user is authenticated → fetch stations & points from Supabase
+ * 2. Always load GeoJSON data (governorates, neighborhoods, streets, buffer zones)
  */
 export class DataLoaderService {
   /**
-   * Loads the main JSON file into the data store.
+   * Loads the main data into the data store.
+   * If authenticated, fetches from Supabase; otherwise starts with empty state.
    */
   static async loadMainData(): Promise<void> {
     try {
@@ -14,14 +20,19 @@ export class DataLoaderService {
 
       // If data is already populated (e.g. via cross-tab sync), do NOT overwrite
       if (points.length > 0 || stations.length > 0) {
-        console.log('[INFO] Data already present in store (via sync). Skipping default JSON load.')
+        console.log('[INFO] Data already present in store (via sync). Skipping default load.')
         DataLoaderService.loadGeoData()
         return
       }
 
-      // The user wants to start the application with an empty map
-      // (no default stations, points, or exclusion zones).
-      console.log('[OK] Starting empty without default mock data')
+      // Check if user is authenticated → fetch from Supabase
+      const { isAuthenticated } = useAuthStore.getState()
+      if (isAuthenticated) {
+        console.log('[INFO] User authenticated — fetching data from Supabase...')
+        await DataLoaderService.loadFromSupabase()
+      } else {
+        console.log('[OK] Starting empty (user not authenticated)')
+      }
 
       // Load GeoJSON data (Governorates, Neighborhoods, Streets, Buffer Zones)
       DataLoaderService.loadGeoData()
@@ -29,6 +40,25 @@ export class DataLoaderService {
     } catch (error) {
       console.error('[ERR] Error loading main data:', error)
       throw error // Re-throw to allow callers to handle it
+    }
+  }
+
+  /**
+   * Fetch stations and points from Supabase and populate the store.
+   * Non-blocking: errors are logged but don't crash the app.
+   */
+  static async loadFromSupabase(): Promise<void> {
+    const { fetchStationsFromSupabase, fetchPointsFromSupabase } = useDataStore.getState()
+
+    try {
+      // Fetch in parallel for speed
+      await Promise.all([
+        fetchStationsFromSupabase(),
+        fetchPointsFromSupabase(),
+      ])
+      console.log('[OK] Supabase data loaded successfully')
+    } catch (err) {
+      console.warn('[WARN] Failed to load data from Supabase — continuing with local state:', err)
     }
   }
 

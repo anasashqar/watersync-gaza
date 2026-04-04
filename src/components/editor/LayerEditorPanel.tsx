@@ -51,6 +51,12 @@ export function LayerEditorPanel({ onClose, initialTab = 'tools' }: { onClose: (
   const setPoints = useDataStore(s => s.setPoints)
   const setExclusionZones = useDataStore(s => s.setExclusionZones)
   const clearAll = useDataStore(s => s.clearAll)
+  const isLoadingData = useDataStore(s => s.isLoadingData)
+  // Async CRUD (Supabase-backed)
+  const deleteStationAsync = useDataStore(s => s.deleteStationAsync)
+  const deletePointAsync = useDataStore(s => s.deletePointAsync)
+  const updateStationAsync = useDataStore(s => s.updateStationAsync)
+  const updatePointAsync = useDataStore(s => s.updatePointAsync)
   const addNotification = useUIStore(s => s.addNotification)
   const flyTo = useMapStore(s => s.flyTo)
   const mode = useMapStore(s => s.mode)
@@ -104,17 +110,27 @@ export function LayerEditorPanel({ onClose, initialTab = 'tools' }: { onClose: (
   }, [points, search, statusFilter, typeFilter, sortDir])
 
   // ═══ Handlers ═══
-  const handleDelete = (id: string, type: 'station' | 'point') => {
-    type === 'station' ? removeStation(id) : removePoint(id)
-    addNotification(`تم حذف ${type === 'station' ? 'المحطة' : 'النقطة'}`, 'info')
+  const handleDelete = async (id: string, type: 'station' | 'point') => {
+    const label = type === 'station' ? 'المحطة' : 'النقطة'
+    const success = type === 'station'
+      ? await deleteStationAsync(id)
+      : await deletePointAsync(id)
+    if (success) {
+      addNotification(`تم حذف ${label} من قاعدة البيانات`, 'success')
+    } else {
+      addNotification(`فشل حذف ${label} من السيرفر — تم الحذف محلياً فقط`, 'warning')
+    }
     if (editId === id) setEditId(null)
     selectedIds.delete(id); setSelectedIds(new Set(selectedIds))
   }
 
-  const handleBulkDelete = () => {
+  const handleBulkDelete = async () => {
     if (selectedIds.size === 0) return
     const t = tab === 'stations' ? 'station' : 'point'
-    selectedIds.forEach(id => t === 'station' ? removeStation(id) : removePoint(id))
+    const promises = Array.from(selectedIds).map(id =>
+      t === 'station' ? deleteStationAsync(id) : deletePointAsync(id)
+    )
+    await Promise.all(promises)
     addNotification(`تم حذف ${selectedIds.size} عنصر`, 'info')
     setSelectedIds(new Set()); setEditId(null)
   }
@@ -312,6 +328,7 @@ export function LayerEditorPanel({ onClose, initialTab = 'tools' }: { onClose: (
       }}>
         <Edit3 size={18} />
         <span style={{ fontSize: '0.92rem', fontWeight: 700, flex: 1 }}>محرر الطبقات</span>
+        {isLoadingData && <div style={{ width: 14, height: 14, border: '2px solid rgba(255,255,255,0.3)', borderTopColor: '#fff', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />}
         <HdrBtn icon={<ChevronRight size={14} />} onClick={() => setCollapsed(true)} tip="تصغير" />
         <HdrBtn icon={<X size={14} />} onClick={handleClose} tip="إغلاق" />
       </div>
@@ -489,7 +506,7 @@ export function LayerEditorPanel({ onClose, initialTab = 'tools' }: { onClose: (
               <StationCard key={st.id} station={st}
                 editing={editId === st.id} selected={selectedIds.has(st.id)}
                 onEdit={() => setEditId(editId === st.id ? null : st.id)}
-                onUpdate={u => { updateStation(st.id, u); addNotification('تم التحديث', 'success') }}
+                onUpdate={u => { updateStationAsync(st.id, u).then(ok => addNotification(ok ? 'تم التحديث في قاعدة البيانات' : 'تم التحديث محلياً فقط', ok ? 'success' : 'warning')) }}
                 onDelete={() => handleDelete(st.id, 'station')}
                 onFlyTo={() => flyTo?.(st.lat, st.lng)}
                 onSelect={() => toggleSelect(st.id)}
@@ -519,7 +536,7 @@ export function LayerEditorPanel({ onClose, initialTab = 'tools' }: { onClose: (
               <PointCard key={pt.id} point={pt}
                 editing={editId === pt.id} selected={selectedIds.has(pt.id)}
                 onEdit={() => setEditId(editId === pt.id ? null : pt.id)}
-                onUpdate={u => { updatePoint(pt.id, u); addNotification('تم التحديث', 'success') }}
+                onUpdate={u => { updatePointAsync(pt.id, u).then(ok => addNotification(ok ? 'تم التحديث في قاعدة البيانات' : 'تم التحديث محلياً فقط', ok ? 'success' : 'warning')) }}
                 onDelete={() => handleDelete(pt.id, 'point')}
                 onFlyTo={() => flyTo?.(pt.lat, pt.lng)}
                 onSelect={() => toggleSelect(pt.id)}
