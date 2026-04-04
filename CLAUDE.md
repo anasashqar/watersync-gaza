@@ -145,12 +145,12 @@ WaterSync/
 
 ### Backend (Supabase Cloud — Partially Integrated)
 
-| Layer        | Technology             | Status   |
-| ------------ | ---------------------- | -------- |
-| **Database** | PostgreSQL (Supabase)  | ✅ 13 tables + RLS |
+| Layer        | Technology             | Status                            |
+| ------------ | ---------------------- | --------------------------------- |
+| **Database** | PostgreSQL (Supabase)  | ✅ 13 tables + RLS                |
 | **Auth**     | Supabase Auth          | ✅ Working (login/signup/session) |
-| **API**      | Supabase Client / REST | ✅ 9 services fully implemented |
-| **Realtime** | Supabase Realtime      | 🔲 Planned |
+| **API**      | Supabase Client / REST | ✅ 9 services fully implemented   |
+| **Realtime** | Supabase Realtime      | 🔲 Planned                        |
 
 ---
 
@@ -214,21 +214,21 @@ function updateStation(data: UpdateRow<'stations'>): Promise<Station> { ... }
 
 ### Service Status
 
-| Service | File | Status | Functions |
-|---------|------|--------|-----------|
-| **Auth** | `authService.ts` | ✅ Fully implemented | login, signup, logout, getSession, getProfile, updateProfile, etc. |
-| **Station** | `stationService.ts` | ✅ Fully implemented | CRUD + search |
-| **Point** | `pointService.ts` | ✅ Fully implemented | CRUD + by-station queries |
-| **Organization** | `organizationService.ts` | ✅ Fully implemented | CRUD + approval flow |
-| **ExclusionZone** | `exclusionZoneService.ts` | ✅ Fully implemented | CRUD |
-| **Contract** | `contractService.ts` | ✅ Fully implemented | CRUD + org/station queries |
-| **Trip** | `tripService.ts` | ✅ Fully implemented | CRUD + lifecycle (assign, start, complete, cancel) |
-| **Reservation** | `reservationService.ts` | ✅ Fully implemented | CRUD + availability check + expiry |
-| **Driver** | `driverService.ts` | ✅ Fully implemented | CRUD + by-org queries |
-| **Delivery** | `deliveryService.ts` | 🔲 TODO stubs | Signatures defined, no implementation |
-| **WeeklyPlan** | `weeklyPlanService.ts` | 🔲 TODO stubs | Signatures defined, no implementation |
-| **Audit** | `auditService.ts` | 🔲 TODO stubs | Signatures defined, no implementation |
-| **Sync** | `syncService.ts` | 🔲 TODO stubs | SyncEngine class defined, no implementation |
+| Service           | File                      | Status               | Functions                                                          |
+| ----------------- | ------------------------- | -------------------- | ------------------------------------------------------------------ |
+| **Auth**          | `authService.ts`          | ✅ Fully implemented | login, signup, logout, getSession, getProfile, updateProfile, etc. |
+| **Station**       | `stationService.ts`       | ✅ Fully implemented | CRUD + search                                                      |
+| **Point**         | `pointService.ts`         | ✅ Fully implemented | CRUD + by-station queries                                          |
+| **Organization**  | `organizationService.ts`  | ✅ Fully implemented | CRUD + approval flow                                               |
+| **ExclusionZone** | `exclusionZoneService.ts` | ✅ Fully implemented | CRUD                                                               |
+| **Contract**      | `contractService.ts`      | ✅ Fully implemented | CRUD + org/station queries                                         |
+| **Trip**          | `tripService.ts`          | ✅ Fully implemented | CRUD + lifecycle (assign, start, complete, cancel)                 |
+| **Reservation**   | `reservationService.ts`   | ✅ Fully implemented | CRUD + availability check + expiry                                 |
+| **Driver**        | `driverService.ts`        | ✅ Fully implemented | CRUD + by-org queries                                              |
+| **Delivery**      | `deliveryService.ts`      | 🔲 TODO stubs        | Signatures defined, no implementation                              |
+| **WeeklyPlan**    | `weeklyPlanService.ts`    | 🔲 TODO stubs        | Signatures defined, no implementation                              |
+| **Audit**         | `auditService.ts`         | 🔲 TODO stubs        | Signatures defined, no implementation                              |
+| **Sync**          | `syncService.ts`          | 🔲 TODO stubs        | SyncEngine class defined, no implementation                        |
 
 ---
 
@@ -301,18 +301,20 @@ Three user roles:
 
 ```typescript
 // Store pattern: DB → Local mapping
-import { create } from 'zustand';
-import type { Trip } from '@watersync/shared';
-import * as tripService from '@/services/tripService';
+import { create } from "zustand";
+import type { Trip } from "@watersync/shared";
+import * as tripService from "@/services/tripService";
 
 interface LocalTrip {
   id: string;
-  orgId: string;        // camelCase ← db.org_id (snake_case)
+  orgId: string; // camelCase ← db.org_id (snake_case)
   scheduledDate: string; // camelCase ← db.scheduled_date
   // ...
 }
 
-function mapTripToLocal(db: Trip): LocalTrip { /* ... */ }
+function mapTripToLocal(db: Trip): LocalTrip {
+  /* ... */
+}
 
 const useTripStore = create<TripStore>((set, get) => ({
   trips: [],
@@ -334,48 +336,51 @@ const useTripStore = create<TripStore>((set, get) => ({
 
 ## Key Algorithms
 
-| Engine               | File                    | What It Does |
-| -------------------- | ----------------------- | ------------ |
-| **A\* Pathfinding**  | `lib/engine/routing.ts` | Builds weighted graph from streets GeoJSON, finds shortest real-road paths |
+| Engine               | File                    | What It Does                                                                    |
+| -------------------- | ----------------------- | ------------------------------------------------------------------------------- |
+| **A\* Pathfinding**  | `lib/engine/routing.ts` | Builds weighted graph from streets GeoJSON, finds shortest real-road paths      |
 | **MDCVRP Solver**    | `lib/engine/mdcvrp.ts`  | Multi-Depot Capacitated Vehicle Routing: bin-packing + nearest-neighbor + 2-opt |
-| **Spatial Analysis** | `lib/spatial/index.ts`  | Point-in-Polygon, density analysis, coverage circles, AI station suggestions |
+| **Spatial Analysis** | `lib/spatial/index.ts`  | Point-in-Polygon, density analysis, coverage circles, AI station suggestions    |
 
 ---
 
 ## Supabase Database Tables (13 tables)
 
-| Table | Key Fields | RLS |
-|-------|-----------|-----|
-| `profiles` | id, role, full_name, org_id, is_active | ✅ |
-| `organizations` | id, name, type, contact_name, status | ✅ |
-| `stations` | id, name, lat, lng, capacity, daily_capacity | ✅ |
-| `points` | id, name, lat, lng, type, capacity, beneficiaries | ✅ |
-| `trips` | id, org_id, driver_id, station_id, status, stops, route_geometry | ✅ |
-| `deliveries` | id, trip_id, point_id, org_id, quantity, status | ✅ |
-| `reservations` | id, point_id, org_id, status, expires_at | ✅ |
-| `exclusion_zones` | id, name, zone_type, coordinates | ✅ |
-| `institution_contracts` | id, org_id, station_id, trucks_count, status | ✅ |
-| `weekly_plans` | id, org_id, week_start, plan_data, status | ✅ |
-| `drivers` | id, full_name, phone, org_id, license_number | ✅ |
-| `audit_log` | id, user_id, action, entity, details | ✅ |
-| `notifications` | id, user_id, type, message, read | ✅ |
+| Table                   | Key Fields                                                       | RLS |
+| ----------------------- | ---------------------------------------------------------------- | --- |
+| `profiles`              | id, role, full_name, org_id, is_active                           | ✅  |
+| `organizations`         | id, name, type, contact_name, status                             | ✅  |
+| `stations`              | id, name, lat, lng, capacity, daily_capacity                     | ✅  |
+| `points`                | id, name, lat, lng, type, capacity, beneficiaries                | ✅  |
+| `trips`                 | id, org_id, driver_id, station_id, status, stops, route_geometry | ✅  |
+| `deliveries`            | id, trip_id, point_id, org_id, quantity, status                  | ✅  |
+| `reservations`          | id, point_id, org_id, status, expires_at                         | ✅  |
+| `exclusion_zones`       | id, name, zone_type, coordinates                                 | ✅  |
+| `institution_contracts` | id, org_id, station_id, trucks_count, status                     | ✅  |
+| `weekly_plans`          | id, org_id, week_start, plan_data, status                        | ✅  |
+| `drivers`               | id, full_name, phone, org_id, license_number                     | ✅  |
+| `audit_log`             | id, user_id, action, entity, details                             | ✅  |
+| `notifications`         | id, user_id, type, message, read                                 | ✅  |
 
 ---
 
 ## Known Issues & Current Work
 
 ### Resolved ✅
+
 - TypeScript compilation passes cleanly (`npx tsc --noEmit → exit code 0`)
 - All service↔store API contracts match correctly
 - InsertRow/UpdateRow generics use table name strings (`'stations'`, not `Station`)
 - authService UserRole casts + null coalescing applied
 
 ### Active Issues
+
 1. **Arabic text mojibake** — Some component files restored from Git have garbled Arabic text (PowerShell BOM encoding issue). Affects `components/`, some `stores/`, and `lib/` files.
 2. **White screen after login** — May be caused by encoding corruption or a component error (StationsPanel/SupplyDemandPanel).
 3. **Map tiles 404** — Offline tiles (`tiles/osm/{z}/{x}/{y}.webp`) not found; need to be served from sibling directory.
 
 ### Next Steps (Priority Order)
+
 1. Fix Arabic text encoding (re-extract files from Git with proper UTF-8)
 2. Debug white screen after login
 3. Implement TODO stub services (delivery, weeklyPlan, audit, sync)
