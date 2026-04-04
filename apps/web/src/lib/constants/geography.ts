@@ -1,35 +1,28 @@
 /**
- * Geographic Constants — Gaza Strip
- *
- * Bounds, center coordinates, and geographic metadata
- * for the Gaza Strip map view.
+ * WaterSync — Geographic Constants
+ * حدود قطاع غزة والثوابت الجغرافية
  */
 
-/** Gaza Strip bounding box and center coordinates */
+/** Gaza Strip bounding box */
 export const GAZA_BOUNDS = {
-  /** Center latitude */
-  centerLat: 31.4167,
-  /** Center longitude */
-  centerLng: 34.3333,
-  /** Center as [lat, lng] tuple */
-  center: [31.4167, 34.3333] as [number, number],
-  /** Northern boundary */
-  north: 31.5964,
-  /** Southern boundary */
-  south: 31.2165,
-  /** Eastern boundary */
-  east: 34.5584,
-  /** Western boundary */
-  west: 34.2174,
-} as const;
+  north: 31.6,
+  south: 31.2,
+  west: 34.2,
+  east: 34.6,
+  center: [31.42, 34.4] as [number, number],
+} as const
 
-/** Gaza governorates */
-export const GAZA_GOVERNORATES = [
-  'شمال غزة',
-  'غزة',
-  'دير البلح',
-  'خانيونس',
-  'رفح',
-] as const;
+/** Streets coordinate offset (streets layer only) */
+export const STREETS_OFFSET = {
+  lat: 0.00043,
+  lng: 0.00073,
+} as const
 
-export type GazaGovernorate = typeof GAZA_GOVERNORATES[number];
+/** Governorate names by ID */
+export const GOVERNORATE_NAMES: Record<number, string> = {
+  0: 'رفح',
+  1: 'خان يونس',
+  2: 'دير البلح',
+  3: 'شمال غزة',
+  4: 'غزة',
+}
