@@ -20,8 +20,8 @@ export function MapClickHandler() {
   const exclusionZones = useDataStore((s) => s.exclusionZones)
   const stations = useDataStore((s) => s.stations)
   const points = useDataStore((s) => s.points)
-  const addStation = useDataStore((s) => s.addStation)
-  const addPoint = useDataStore((s) => s.addPoint)
+  const createStationAsync = useDataStore((s) => s.createStationAsync)
+  const createPointAsync = useDataStore((s) => s.createPointAsync)
   const addExclusionZone = useDataStore((s) => s.addExclusionZone)
   const addNotification = useUIStore((s) => s.addNotification)
   const setActivePanel = useUIStore((s) => s.setActivePanel)
@@ -126,8 +126,12 @@ export function MapClickHandler() {
           institutions: [],
           trucks: 0,
         }
-        addStation(station)
-        addNotification(`تمت إضافة "${station.name}" في ${gov}`, 'success')
+        createStationAsync(station).then(ok => {
+          addNotification(
+            ok ? `تمت إضافة "${station.name}" في ${gov} (محفوظة في قاعدة البيانات)` : `تمت إضافة "${station.name}" محلياً فقط`,
+            ok ? 'success' : 'warning'
+          )
+        })
         setActivePanel('supply')
       } else if (mode === 'point') {
         const point = {
@@ -161,8 +165,12 @@ export function MapClickHandler() {
           addNotification(`هذه النقطة تقع ضمن ${inZone.name} (استبعاد)`, 'warning')
         }
 
-        addPoint(point)
-        addNotification(`تمت إضافة "${point.name}" في ${gov}`, 'success')
+        createPointAsync(point).then(ok => {
+          addNotification(
+            ok ? `تمت إضافة "${point.name}" في ${gov} (محفوظة في قاعدة البيانات)` : `تمت إضافة "${point.name}" محلياً فقط`,
+            ok ? 'success' : 'warning'
+          )
+        })
         setActivePanel('demand')
       } else if (mode === 'zone_street') {
         addNotification('يرجى النقر على الشارع المحدد ليتم إغلاقه', 'info')

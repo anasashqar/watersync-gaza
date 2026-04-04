@@ -41,8 +41,8 @@ export function LayerEditorPanel({ onClose, initialTab = 'tools' }: { onClose: (
   const stations = useDataStore(s => s.stations)
   const points = useDataStore(s => s.points)
   const exclusionZones = useDataStore(s => s.exclusionZones)
-  const addStation = useDataStore(s => s.addStation)
-  const addPoint = useDataStore(s => s.addPoint)
+  const createStationAsync = useDataStore(s => s.createStationAsync)
+  const createPointAsync = useDataStore(s => s.createPointAsync)
   const setStations = useDataStore(s => s.setStations)
   const setPoints = useDataStore(s => s.setPoints)
   const setExclusionZones = useDataStore(s => s.setExclusionZones)
@@ -227,22 +227,21 @@ export function LayerEditorPanel({ onClose, initialTab = 'tools' }: { onClose: (
     const name = r.display_name.split(',')[0]
 
     if (as === 'station') {
-      addStation({
+      createStationAsync({
         id: `stn_osm_${Date.now()}`, name, lat, lng,
         governorate: gov, neighborhood: neigh, dailyCapacity: 0, usedCapacity: 0, remainingCapacity: 0,
         institutions: [], trucks: 0,
-      })
+      }).then(ok => addNotification(ok ? `تم إضافة "${name}" في ${neigh} (محفوظة)` : `تم إضافة "${name}" محلياً`, ok ? 'success' : 'warning'))
     } else {
-      addPoint({
+      createPointAsync({
         id: `pt_osm_${Date.now()}`, name, type: 'residential', lat, lng,
         governorate: gov, neighborhood: neigh, population: 0, demand: TRUCK_CAPACITY,
         capacity: TRUCK_CAPACITY, currentFill: 0, remainingCapacity: TRUCK_CAPACITY,
         totalReceived: 0, status: 'critical', lastSupply: null, stationId: null,
         visitedByTrucks: [], missedCount: 0,
         reservedBy: null, reservedAt: null, reservedUntil: null, reservationStatus: 'available',
-      })
+      }).then(ok => addNotification(ok ? `تم إضافة "${name}" في ${neigh} (محفوظة)` : `تم إضافة "${name}" محلياً`, ok ? 'success' : 'warning'))
     }
-    addNotification(`تم إضافة "${name}" في ${neigh}`, 'success')
     flyTo?.(lat, lng)
   }
 
