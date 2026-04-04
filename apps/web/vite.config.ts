@@ -4,8 +4,8 @@ import tailwindcss from "@tailwindcss/vite";
 import path from "path";
 import fs from "fs";
 
-// Path to the sibling project containing offline map tiles
-const tilesDir = path.resolve(__dirname, "../../tiles/tiles");
+// Path to the offline map tiles inside the public directory
+const tilesDir = path.resolve(__dirname, "public/tiles");
 
 // https://vite.dev/config/
 export default defineConfig({
