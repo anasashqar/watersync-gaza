@@ -4,7 +4,6 @@ import {
   signIn,
   signOut as supabaseSignOut,
   getCurrentUser,
-  onAuthStateChange,
 } from "@/services/authService";
 import type { AuthUser } from "@watersync/shared";
 
@@ -139,19 +138,28 @@ export const useAuthStore = create<AuthState>()(
         }
       },
 
-      // ─── Logout via Supabase Auth ───
+      // ─── Logout — clear state immediately, Supabase cleanup in background ───
       logout: async () => {
-        try {
-          await supabaseSignOut();
-        } catch {
-          // Even if Supabase logout fails, clear local state
-        }
+        // 1. Clear local auth state IMMEDIATELY (UI updates first)
         set({
           user: null,
           isAuthenticated: false,
           institutionId: null,
           role: "admin",
           isLoading: false,
+        });
+
+        // 2. Clear Supabase session from localStorage
+        try {
+          localStorage.removeItem("watersync-auth");
+          localStorage.removeItem("watersync-auth-storage"); // old key
+        } catch {
+          // localStorage might not be available
+        }
+
+        // 3. Call Supabase signOut in background (non-blocking)
+        supabaseSignOut().catch(() => {
+          // Ignore errors — local state already cleared
         });
       },
 
@@ -217,31 +225,3 @@ export const useAuthStore = create<AuthState>()(
     },
   ),
 );
-
-// ============================================
-// Auto-listen to Supabase auth state changes
-// ============================================
-if (typeof window !== "undefined") {
-  onAuthStateChange((event, session) => {
-    const store = useAuthStore.getState();
-
-    if (event === "SIGNED_OUT" || !session) {
-      if (store.isAuthenticated) {
-        useAuthStore.setState({
-          user: null,
-          isAuthenticated: false,
-          institutionId: null,
-          role: "admin",
-        });
-      }
-    } else if (event === "SIGNED_IN" && session) {
-      const localUser = toLocalUser(session.user);
-      useAuthStore.setState({
-        user: localUser,
-        isAuthenticated: true,
-        role: localUser.role,
-        institutionId: localUser.institutionId,
-      });
-    }
-  });
-}

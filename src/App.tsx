@@ -193,9 +193,9 @@ function App() {
 
       {/* Full-screen Overlays routed by React Router */}
       <Routes>
+        <Route path="/" element={null} />
         <Route path="/dashboard" element={isAdmin ? <DashboardView onClose={() => navigate('/')} /> : null} />
         <Route path="/reports" element={(isAdmin || isNGO) ? <ReportsView onClose={() => navigate('/')} /> : null} />
-
       </Routes>
 
       {/* NGO Contract Manager — Initial Setup (first time only, when no contracts exist) */}

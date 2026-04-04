@@ -19,6 +19,10 @@ node_modules
 dist
 dist-ssr
 
+# Offline Map Tiles (large binary assets, not tracked in git)
+public/tiles
+tiles
+
 # Misc
 *.local
 
