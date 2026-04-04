@@ -9,7 +9,7 @@
  * - Mobile Driver App (apps/mobile/services/authService.ts)
  */
 
-import type { UserRole } from './database';
+import type { UserRole } from './helpers';
 
 // ============================================
 // Auth Session

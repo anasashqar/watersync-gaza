@@ -4,7 +4,7 @@
  * Helper functions used across Web and Mobile apps.
  */
 
-import type { UserRole } from '../types/database';
+import type { UserRole } from '../types/helpers';
 import { FAKE_EMAIL_DOMAIN } from '../constants';
 
 // ============================================

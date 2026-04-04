@@ -55,6 +55,141 @@ export type Database = {
           },
         ]
       }
+      deliveries: {
+        Row: {
+          created_at: string | null
+          delivered_at: string | null
+          delivered_gps: number[] | null
+          driver_id: string
+          id: string
+          loaded_at: string | null
+          loaded_gps: number[] | null
+          org_id: string
+          pending_sync: boolean | null
+          point_id: string
+          quantity: number | null
+          station_id: string
+          status: string | null
+          synced_at: string | null
+          trip_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          delivered_at?: string | null
+          delivered_gps?: number[] | null
+          driver_id: string
+          id?: string
+          loaded_at?: string | null
+          loaded_gps?: number[] | null
+          org_id: string
+          pending_sync?: boolean | null
+          point_id: string
+          quantity?: number | null
+          station_id: string
+          status?: string | null
+          synced_at?: string | null
+          trip_id: string
+        }
+        Update: {
+          created_at?: string | null
+          delivered_at?: string | null
+          delivered_gps?: number[] | null
+          driver_id?: string
+          id?: string
+          loaded_at?: string | null
+          loaded_gps?: number[] | null
+          org_id?: string
+          pending_sync?: boolean | null
+          point_id?: string
+          quantity?: number | null
+          station_id?: string
+          status?: string | null
+          synced_at?: string | null
+          trip_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "deliveries_driver_id_fkey"
+            columns: ["driver_id"]
+            isOneToOne: false
+            referencedRelation: "drivers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deliveries_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deliveries_point_id_fkey"
+            columns: ["point_id"]
+            isOneToOne: false
+            referencedRelation: "points"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deliveries_station_id_fkey"
+            columns: ["station_id"]
+            isOneToOne: false
+            referencedRelation: "stations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deliveries_trip_id_fkey"
+            columns: ["trip_id"]
+            isOneToOne: false
+            referencedRelation: "trips"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      drivers: {
+        Row: {
+          created_at: string | null
+          id: string
+          is_active: boolean | null
+          org_id: string
+          truck_capacity: number | null
+          truck_plate: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          id?: string
+          is_active?: boolean | null
+          org_id: string
+          truck_capacity?: number | null
+          truck_plate?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          is_active?: boolean | null
+          org_id?: string
+          truck_capacity?: number | null
+          truck_plate?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "drivers_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "drivers_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       exclusion_zones: {
         Row: {
           bounds: Json | null
@@ -111,27 +246,33 @@ export type Database = {
       institution_contracts: {
         Row: {
           created_at: string
+          end_date: string | null
           id: string
           is_active: boolean
           org_id: string
+          start_date: string | null
           station_id: string
           truck_count: number
           updated_at: string
         }
         Insert: {
           created_at?: string
+          end_date?: string | null
           id?: string
           is_active?: boolean
           org_id: string
+          start_date?: string | null
           station_id: string
           truck_count?: number
           updated_at?: string
         }
         Update: {
           created_at?: string
+          end_date?: string | null
           id?: string
           is_active?: boolean
           org_id?: string
+          start_date?: string | null
           station_id?: string
           truck_count?: number
           updated_at?: string
@@ -149,6 +290,47 @@ export type Database = {
             columns: ["station_id"]
             isOneToOne: false
             referencedRelation: "stations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notifications: {
+        Row: {
+          created_at: string | null
+          data: Json | null
+          id: string
+          is_read: boolean | null
+          message: string
+          title: string
+          type: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          data?: Json | null
+          id?: string
+          is_read?: boolean | null
+          message: string
+          title: string
+          type: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string | null
+          data?: Json | null
+          id?: string
+          is_read?: boolean | null
+          message?: string
+          title?: string
+          type?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -290,6 +472,51 @@ export type Database = {
         }
         Relationships: []
       }
+      reservations: {
+        Row: {
+          created_at: string | null
+          expires_at: string | null
+          id: string
+          org_id: string
+          point_id: string
+          reserved_at: string | null
+          status: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          expires_at?: string | null
+          id?: string
+          org_id: string
+          point_id: string
+          reserved_at?: string | null
+          status?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          expires_at?: string | null
+          id?: string
+          org_id?: string
+          point_id?: string
+          reserved_at?: string | null
+          status?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reservations_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservations_point_id_fkey"
+            columns: ["point_id"]
+            isOneToOne: false
+            referencedRelation: "points"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       stations: {
         Row: {
           created_at: string
@@ -328,6 +555,127 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      trips: {
+        Row: {
+          completed_at: string | null
+          created_at: string | null
+          driver_id: string | null
+          id: string
+          org_id: string
+          plan_id: string | null
+          route_geometry: Json | null
+          scheduled_date: string
+          started_at: string | null
+          station_id: string
+          status: string | null
+          stops: Json
+          total_demand: number | null
+          total_distance: number | null
+          updated_at: string | null
+        }
+        Insert: {
+          completed_at?: string | null
+          created_at?: string | null
+          driver_id?: string | null
+          id?: string
+          org_id: string
+          plan_id?: string | null
+          route_geometry?: Json | null
+          scheduled_date: string
+          started_at?: string | null
+          station_id: string
+          status?: string | null
+          stops?: Json
+          total_demand?: number | null
+          total_distance?: number | null
+          updated_at?: string | null
+        }
+        Update: {
+          completed_at?: string | null
+          created_at?: string | null
+          driver_id?: string | null
+          id?: string
+          org_id?: string
+          plan_id?: string | null
+          route_geometry?: Json | null
+          scheduled_date?: string
+          started_at?: string | null
+          station_id?: string
+          status?: string | null
+          stops?: Json
+          total_demand?: number | null
+          total_distance?: number | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trips_driver_id_fkey"
+            columns: ["driver_id"]
+            isOneToOne: false
+            referencedRelation: "drivers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trips_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trips_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "weekly_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trips_station_id_fkey"
+            columns: ["station_id"]
+            isOneToOne: false
+            referencedRelation: "stations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      weekly_plans: {
+        Row: {
+          created_at: string | null
+          id: string
+          org_id: string
+          plan_data: Json
+          status: string | null
+          updated_at: string | null
+          week_start: string
+        }
+        Insert: {
+          created_at?: string | null
+          id?: string
+          org_id: string
+          plan_data?: Json
+          status?: string | null
+          updated_at?: string | null
+          week_start: string
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          org_id?: string
+          plan_data?: Json
+          status?: string | null
+          updated_at?: string | null
+          week_start?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "weekly_plans_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {
