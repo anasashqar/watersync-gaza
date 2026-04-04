@@ -263,40 +263,36 @@ pnpm lint
 ## 📁 هيكل المشروع
 
 ```
-src/
-├── main.tsx                    # نقطة الدخول + إزالة شاشة التحميل
-├── App.tsx                     # المكون الجذر: خريطة + شريط جانبي + توجيه
-├── index.css                   # الأنماط العامة + TailwindCSS
-├── types/                      # أنماط TypeScript (Station, Point, Trip, etc.)
-├── stores/                     # إدارة الحالة (Zustand)
-│   ├── useAuthStore.ts         # المصادقة والأدوار
-│   ├── useDataStore.ts         # البيانات الأساسية (slices مركبة)
-│   ├── useDatabaseStore.ts     # عمليات IndexedDB
-│   ├── useMapStore.ts          # طبقات الخريطة
-│   ├── useUIStore.ts           # حالة الواجهة
-│   └── useSimulationStore.ts   # محاكاة المسارات
-├── lib/
-│   ├── engine/                 # محركات خوارزمية بحتة
-│   │   ├── routing.ts          # A* Pathfinding + بناء الرسم البياني
-│   │   └── mdcvrp.ts           # حل MDCVRP (NP-Hard)
-│   ├── spatial/                # أدوات مكانية (Point-in-Polygon)
-│   ├── database/               # مخطط IndexedDB + العمليات
-│   ├── constants/              # ثوابت جغرافية وألوان
-│   └── syncMiddleware.ts       # مزامنة بين النوافذ
-├── services/
-│   ├── DataLoaderService.ts    # تحميل بيانات GeoJSON
-│   ├── EventBus.ts             # ناقل أحداث مركزي
-│   └── NotificationRulesEngine.ts  # محرك إشعارات ذكي
-└── components/
-    ├── map/                    # 14 مكون خريطة (الطبقات التسع + أدوات)
-    ├── sidebar/                # اللوحة الجانبية
-    ├── toolbar/                # شريط الأدوات والتنقل
-    ├── editor/                 # محرر البيانات التفاعلي
-    ├── auth/                   # شاشة تسجيل الدخول
-    ├── onboarding/             # معالج تسجيل المؤسسات
-    ├── driver/                 # واجهة السائق
-    ├── reports/                # لوحة القيادة والتقارير
-    └── ui/                     # مكونات مشتركة
+WaterSync/
+├── apps/
+│   └── web/
+│       ├── src/
+│       │   ├── main.tsx                    # نقطة الدخول + إزالة شاشة التحميل
+│       │   ├── App.tsx                     # المكون الجذر: خريطة + شريط جانبي + توجيه
+│       │   ├── index.css                   # الأنماط العامة + TailwindCSS
+│       │   ├── lib/
+│       │   │   ├── engine/                 # محركات خوارزمية بحتة
+│       │   │   ├── spatial/                # أدوات مكانية (Point-in-Polygon)
+│       │   │   ├── database/               # مخطط IndexedDB + العمليات
+│       │   │   └── syncMiddleware.ts       # مزامنة بين النوافذ
+│       │   ├── services/
+│       │   │   └── [16 files]              # خدمات Supabase (Auth, Station, Point...)
+│       │   ├── stores/                     # إدارة الحالة (Zustand)
+│       │   │   ├── useAuthStore.ts         # المصادقة والأدوار
+│       │   │   ├── useDataStore.ts         # البيانات الأساسية (slices مركبة)
+│       │   │   └── ...
+│       │   └── components/
+│       │       ├── map/                    # 14 مكون خريطة (الطبقات التسع + أدوات)
+│       │       ├── sidebar/                # اللوحة الجانبية
+│       │       ├── editor/                 # محرر البيانات التفاعلي
+│       │       ├── auth/                   # شاشة تسجيل الدخول
+│       │       └── ...
+├── packages/
+│   └── shared/                             # حزمة الأنواع والمشتركات (@watersync/shared)
+│       └── src/
+│           ├── types/                      # أنماط TypeScript (قاعدة البيانات + الواجهة)
+│           └── validation/                 # Zod Schemas
+└── docs/                                   # ملفات التوثيق
 ```
 
 ---

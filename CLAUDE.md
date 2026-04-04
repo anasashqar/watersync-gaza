@@ -15,18 +15,118 @@
 - **Language**: Arabic-only (RTL) — no English UI required
 - **Phase**: Transitioning from academic prototype to production system
 - **Products**: Web Dashboard (React) + Android Driver App (APK) + Cloud Backend (Supabase)
+- **Supabase Project ID**: `goaiuatvuqtaeukxscnt`
 
 ### Architecture
 
-- **Current State**: Fully client-side SPA — all data in IndexedDB (browser)
+- **Current State**: pnpm Monorepo with Supabase cloud backend partially integrated
 - **Target State**: Cloud-backed system with central PostgreSQL database (Supabase), Offline-First sync, and a native Android app for drivers
 - **Offline Strategy**: Short outages (hours, not days). Offline Queue with "Server Wins" conflict resolution.
 
 ---
 
+## Monorepo Structure (pnpm Workspaces)
+
+```
+WaterSync/
+├── pnpm-workspace.yaml         # Defines workspace packages
+├── package.json                # Root scripts & shared devDependencies
+├── .env                        # Root env (Supabase keys)
+├── CLAUDE.md                   # This file — AI context
+├── README.md                   # Project overview & status
+│
+├── apps/
+│   └── web/                    # React + Vite web application
+│       ├── .env                # Vite env (VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY)
+│       ├── package.json        # App-specific dependencies
+│       ├── vite.config.ts      # Vite config (React, TailwindCSS, offline tiles plugin)
+│       ├── tsconfig.app.json   # TypeScript (strict, noUnusedLocals, noUnusedParameters)
+│       ├── index.html          # Entry HTML with animated splash screen
+│       └── src/
+│           ├── main.tsx        # React entry point
+│           ├── App.tsx         # Root component: map + sidebar + router + auth
+│           ├── index.css       # Global styles + TailwindCSS
+│           ├── lib/
+│           │   ├── supabase.ts       # ⭐ Supabase client singleton
+│           │   ├── supabase/         # Supabase utilities (e.g., typed client helpers)
+│           │   ├── engine/           # Pure algorithmic engines
+│           │   │   ├── routing.ts    # A* pathfinding + routing graph builder
+│           │   │   └── mdcvrp.ts     # Multi-Depot Capacitated VRP solver
+│           │   ├── spatial/          # Spatial utilities (Point-in-Polygon, geo-classification)
+│           │   ├── database/         # IndexedDB schema + operations (legacy local cache)
+│           │   ├── constants/        # Gaza bounds, colors, DB constants
+│           │   └── syncMiddleware.ts # BroadcastChannel cross-tab sync
+│           ├── services/             # ⭐ Supabase CRUD service layer (16 files)
+│           │   ├── authService.ts          # Auth (login, signup, session, profile CRUD)
+│           │   ├── stationService.ts       # Station CRUD (fully implemented)
+│           │   ├── pointService.ts         # Point CRUD (fully implemented)
+│           │   ├── organizationService.ts  # Organization CRUD (fully implemented)
+│           │   ├── exclusionZoneService.ts # Exclusion zone CRUD (fully implemented)
+│           │   ├── contractService.ts      # Contract CRUD (fully implemented)
+│           │   ├── tripService.ts          # Trip CRUD + lifecycle (fully implemented)
+│           │   ├── reservationService.ts   # Reservation CRUD + availability (fully implemented)
+│           │   ├── driverService.ts        # Driver CRUD (fully implemented)
+│           │   ├── deliveryService.ts      # Delivery CRUD (TODO stubs)
+│           │   ├── weeklyPlanService.ts    # Weekly plan CRUD (TODO stubs)
+│           │   ├── auditService.ts         # Audit logging (TODO stubs)
+│           │   ├── syncService.ts          # Offline sync engine class (TODO stubs)
+│           │   ├── DataLoaderService.ts    # GeoJSON data loading
+│           │   ├── EventBus.ts             # Central event bus (pub/sub)
+│           │   └── NotificationRulesEngine.ts  # Smart notification system
+│           ├── stores/                     # ⭐ Zustand state management
+│           │   ├── useAuthStore.ts         # Auth + role management (Supabase Auth)
+│           │   ├── useDataStore.ts         # Composed store (core + reservation + sync slices)
+│           │   ├── useDatabaseStore.ts     # IndexedDB init & CRUD (legacy)
+│           │   ├── useDriverStore.ts       # Driver management (DB→Local mapping)
+│           │   ├── useTripStore.ts         # Trip management (DB→Local mapping)
+│           │   ├── useReservationStore.ts  # Reservation management (DB→Local mapping)
+│           │   ├── useMapStore.ts          # Map layer visibility + base map source
+│           │   ├── useUIStore.ts           # UI state (sidebar, theme, panels)
+│           │   ├── useSimulationStore.ts   # Route simulation playback
+│           │   └── data/                   # Store slices
+│           │       ├── coreSlice.ts        # Stations, points, trips, zones CRUD
+│           │       ├── reservationSlice.ts # Point reservation lifecycle
+│           │       ├── syncSlice.ts        # Delivery records + sync engine
+│           │       └── types.ts            # Slice type definitions
+│           └── components/                 # UI components (by feature domain)
+│               ├── map/                    # 14 map layer components
+│               ├── sidebar/               # Sidebar panels
+│               ├── toolbar/               # App header + toolbar
+│               ├── editor/                # Layer editor (add/edit/delete + drag-drop)
+│               ├── auth/                  # Login screen (Supabase Auth)
+│               ├── onboarding/            # NGO contract manager
+│               ├── driver/                # Driver interface
+│               ├── reports/               # Dashboard + reports
+│               └── ui/                    # Shared UI components
+│
+├── packages/
+│   └── shared/                 # ⭐ Shared TypeScript package
+│       ├── package.json
+│       └── src/
+│           ├── index.ts        # Barrel export
+│           ├── types/          # Auto-generated Supabase DB types + domain types
+│           │   ├── database.types.ts  # Auto-generated from Supabase (npx supabase gen types)
+│           │   ├── auth.ts            # UserRole, AuthUser, Profile, etc.
+│           │   └── index.ts           # Re-exports + type helpers (InsertRow, UpdateRow, etc.)
+│           ├── validation/     # Zod schemas for runtime validation
+│           ├── constants/      # Shared constants (geography, etc.)
+│           └── utils/          # Shared utility functions
+│
+├── docs/                       # Project documentation
+│   ├── FEATURES.md             # Product requirements by phase
+│   ├── USERS.md                # User personas & journeys
+│   ├── SPEC.md                 # Technical specification
+│   └── Project_Value_Proposition.md  # Value proposition
+│
+└── supabase/                   # Supabase config & migrations
+    └── migrations/             # SQL migration files
+```
+
+---
+
 ## Tech Stack
 
-### Web Dashboard (Current — React SPA)
+### Web Dashboard (apps/web)
 
 | Layer                | Technology                 | Version   |
 | -------------------- | -------------------------- | --------- |
@@ -41,117 +141,36 @@
 | **Charts**           | Chart.js + react-chartjs-2 | 4.5 / 5.3 |
 | **Icons**            | Lucide React               | 0.575     |
 | **Routing**          | React Router DOM           | 7.13      |
-| **Package Manager**  | pnpm                       | —         |
+| **Package Manager**  | pnpm (workspaces)          | —         |
 
-### Backend (Planned — Supabase Cloud)
+### Backend (Supabase Cloud — Partially Integrated)
 
-| Layer        | Technology             | Purpose                                            |
-| ------------ | ---------------------- | -------------------------------------------------- |
-| **Database** | PostgreSQL (Supabase)  | Central data store with Row Level Security         |
-| **Auth**     | Supabase Auth          | Username/password authentication + role management |
-| **API**      | Supabase Client / REST | CRUD operations with auto-generated APIs           |
-| **Realtime** | Supabase Realtime      | Live sync between clients                          |
-| **Hosting**  | Vercel (free tier)     | Static web app hosting                             |
-
-### Driver Mobile App (Planned — Android APK)
-
-| Layer              | Technology              | Purpose                     |
-| ------------------ | ----------------------- | --------------------------- |
-| **Framework**      | React Native or Flutter | Lightweight Android app     |
-| **Local Storage**  | SQLite / Room           | Offline data persistence    |
-| **Backend Client** | Supabase Client         | Sync with cloud when online |
+| Layer        | Technology             | Status   |
+| ------------ | ---------------------- | -------- |
+| **Database** | PostgreSQL (Supabase)  | ✅ 13 tables + RLS |
+| **Auth**     | Supabase Auth          | ✅ Working (login/signup/session) |
+| **API**      | Supabase Client / REST | ✅ 9 services fully implemented |
+| **Realtime** | Supabase Realtime      | 🔲 Planned |
 
 ---
 
 ## Development Commands
 
 ```bash
-# Install dependencies
+# Install dependencies (from root)
 pnpm install
 
-# Start dev server (port 5173, auto-opens browser)
+# Start dev server (port 5173)
 pnpm dev
 
-# Type-check + build for production
+# Type-check (from root)
+npx tsc --project apps/web/tsconfig.app.json --noEmit
+
+# Build for production
 pnpm build
 
 # Lint
 pnpm lint
-
-# Preview production build
-pnpm preview
-```
-
----
-
-## Project Structure
-
-```
-WaterSync/
-├── index.html                  # Entry HTML with animated splash screen
-├── vite.config.ts              # Vite config (React, TailwindCSS, offline tiles plugin)
-├── tsconfig.app.json           # TypeScript config (strict mode, path aliases)
-├── eslint.config.js            # ESLint flat config
-├── package.json                # Dependencies & scripts (pnpm)
-├── FEATURES.md                 # Product Requirements — all features by phase
-├── USERS.md                    # User personas, permissions, and journeys
-├── Project_Value_Proposition.md # Value proposition document
-├── public/
-│   ├── logo.png                # App logo
-│   └── data/                   # GeoJSON geographic data
-│       ├── governorates.json   # Gaza governorate boundaries
-│       ├── neighborhoods.json  # Neighborhood polygons
-│       ├── streets.json        # Street network for routing graph
-│       └── buffer_zone.json    # Exclusion buffer zone (Yellow Line)
-├── src/
-│   ├── main.tsx                # React entry point + splash dismissal
-│   ├── App.tsx                 # Root component: map + sidebar + router + auth
-│   ├── index.css               # Global styles + TailwindCSS
-│   ├── types/
-│   │   └── index.ts            # All TypeScript interfaces (Station, Point, Trip, etc.)
-│   ├── stores/                 # Zustand state management
-│   │   ├── useAuthStore.ts     # Authentication + role management (persisted)
-│   │   ├── useDataStore.ts     # Composed store (core + reservation + sync slices)
-│   │   ├── useDatabaseStore.ts # IndexedDB initialization & CRUD
-│   │   ├── useMapStore.ts      # Map layer visibility + base map source
-│   │   ├── useUIStore.ts       # UI state (sidebar, theme, panels)
-│   │   ├── useSimulationStore.ts # Route simulation playback
-│   │   └── data/               # Store slices
-│   │       ├── coreSlice.ts        # Stations, points, trips, zones CRUD
-│   │       ├── reservationSlice.ts # Point reservation lifecycle
-│   │       ├── syncSlice.ts        # Delivery records + sync engine
-│   │       └── types.ts            # Slice type definitions
-│   ├── lib/
-│   │   ├── engine/             # Pure algorithmic engines (no UI dependencies)
-│   │   │   ├── routing.ts      # A* pathfinding + routing graph builder
-│   │   │   └── mdcvrp.ts       # Multi-Depot Capacitated VRP solver
-│   │   ├── spatial/
-│   │   │   └── index.ts        # Spatial utilities (Point-in-Polygon, geo-classification)
-│   │   ├── database/
-│   │   │   └── index.ts        # IndexedDB schema + operations (7 object stores)
-│   │   ├── constants/
-│   │   │   ├── geography.ts    # Gaza bounds, center coordinates
-│   │   │   ├── colors.ts       # Color palettes for map layers
-│   │   │   └── database.ts     # DB name + version constants
-│   │   ├── utils/
-│   │   │   └── index.ts        # General utility functions
-│   │   ├── demoAccounts.ts     # Demo NGO/driver account configurations
-│   │   └── syncMiddleware.ts   # BroadcastChannel cross-tab sync
-│   ├── services/
-│   │   ├── DataLoaderService.ts        # GeoJSON data loading
-│   │   ├── EventBus.ts                 # Central event bus (pub/sub)
-│   │   └── NotificationRulesEngine.ts  # Smart notification system
-│   └── components/
-│       ├── map/                # 14 map layer components
-│       ├── sidebar/            # Sidebar panels (supply, demand, trips, zones)
-│       ├── toolbar/            # App header + toolbar
-│       ├── editor/             # Layer editor (add/edit stations & points)
-│       ├── auth/               # Login screen + role selection
-│       ├── onboarding/         # NGO contract manager (step-by-step wizard)
-│       ├── driver/             # Driver interface (trips, delivery logging)
-│       ├── reports/            # Dashboard + reports views
-│       └── ui/                 # Shared UI components (toast, simulation panel)
-└── dist/                       # Production build output
 ```
 
 ---
@@ -160,12 +179,56 @@ WaterSync/
 
 ```typescript
 // tsconfig.app.json + vite.config.ts
-"@/*" → "src/*"
+"@/*" → "apps/web/src/*"
+"@watersync/shared" → "packages/shared/src/index.ts"
+"@watersync/shared/*" → "packages/shared/src/*"
 
-// Usage example:
-import { useDataStore } from '@/stores/useDataStore'
-import { GAZA_BOUNDS } from '@/lib/constants/geography'
+// Usage examples:
+import { supabase } from '@/lib/supabase'
+import type { Station, InsertRow } from '@watersync/shared'
 ```
+
+---
+
+## Service Layer Architecture (Hybrid Approach)
+
+### Pattern: DB Types → Local Types
+
+Services return **DB types (snake_case)** from `@watersync/shared`. Stores map them to **Local UI types (camelCase)**.
+
+```
+Supabase → Service (snake_case) → Store (maps to camelCase) → Component
+```
+
+### Type Helpers
+
+```typescript
+// From @watersync/shared
+type InsertRow<T extends TableName> = TablesInsert<T>;  // For creating rows
+type UpdateRow<T extends TableName> = TablesUpdate<T>;  // For updating rows
+
+// Usage:
+function createStation(data: InsertRow<'stations'>): Promise<Station> { ... }
+function updateStation(data: UpdateRow<'stations'>): Promise<Station> { ... }
+```
+
+### Service Status
+
+| Service | File | Status | Functions |
+|---------|------|--------|-----------|
+| **Auth** | `authService.ts` | ✅ Fully implemented | login, signup, logout, getSession, getProfile, updateProfile, etc. |
+| **Station** | `stationService.ts` | ✅ Fully implemented | CRUD + search |
+| **Point** | `pointService.ts` | ✅ Fully implemented | CRUD + by-station queries |
+| **Organization** | `organizationService.ts` | ✅ Fully implemented | CRUD + approval flow |
+| **ExclusionZone** | `exclusionZoneService.ts` | ✅ Fully implemented | CRUD |
+| **Contract** | `contractService.ts` | ✅ Fully implemented | CRUD + org/station queries |
+| **Trip** | `tripService.ts` | ✅ Fully implemented | CRUD + lifecycle (assign, start, complete, cancel) |
+| **Reservation** | `reservationService.ts` | ✅ Fully implemented | CRUD + availability check + expiry |
+| **Driver** | `driverService.ts` | ✅ Fully implemented | CRUD + by-org queries |
+| **Delivery** | `deliveryService.ts` | 🔲 TODO stubs | Signatures defined, no implementation |
+| **WeeklyPlan** | `weeklyPlanService.ts` | 🔲 TODO stubs | Signatures defined, no implementation |
+| **Audit** | `auditService.ts` | 🔲 TODO stubs | Signatures defined, no implementation |
+| **Sync** | `syncService.ts` | 🔲 TODO stubs | SyncEngine class defined, no implementation |
 
 ---
 
@@ -174,28 +237,27 @@ import { GAZA_BOUNDS } from '@/lib/constants/geography'
 ### 1. Offline-First
 
 - All data persists locally for offline operation
-- **Current**: IndexedDB (7 object stores: stations, points, trips, zones, executions, history, deliveries)
-- **Target**: IndexedDB as local cache + Supabase PostgreSQL as central source of truth
+- **Current**: IndexedDB (7 object stores) as local cache + Supabase PostgreSQL as cloud source of truth
 - Cross-tab sync via **BroadcastChannel API**
-- Offline Queue: operations queue locally and sync when connection returns
+- Offline Queue: operations queue locally and sync when connection returns (TODO)
 - Auth state persisted via Zustand persist middleware in `localStorage`
 
 ### 2. Separation of Concerns
 
 - **Engines** (`lib/engine/`) are pure algorithmic functions — no React, no side effects
-- **Stores** (`stores/`) manage state with Zustand slices
-- **Services** (`services/`) handle data loading, events, and notifications
+- **Services** (`services/`) handle Supabase CRUD — components/stores NEVER call Supabase directly
+- **Stores** (`stores/`) manage state with Zustand — map DB types to local UI types
 - **Components** (`components/`) are grouped by feature domain
 
 ### 3. Role-Based Access with Data Isolation
 
-Three user roles with distinct capabilities:
+Three user roles:
 
 - **Admin** (`admin`): Full access — manage stations/points, run AI analysis, dashboard, approve NGOs
 - **NGO** (`ngo`): Contract management, point reservation, weekly planning, reports (scoped to own data)
 - **Driver** (`driver`): Execute ONE pre-assigned trip, log deliveries with GPS+timestamp (< 2 seconds)
 
-**Data Isolation (Target State):** PostgreSQL Row Level Security ensures each NGO only sees its own data. Drivers only see their assigned trip.
+**Data Isolation:** PostgreSQL Row Level Security ensures each NGO only sees its own data. Drivers only see their assigned trip.
 
 ### 4. Spatial-First Design
 
@@ -214,16 +276,6 @@ Three user roles with distinct capabilities:
 
 ---
 
-## Key Algorithms
-
-| Engine               | File                    | What It Does                                                                                                          |
-| -------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| **A\* Pathfinding**  | `lib/engine/routing.ts` | Builds weighted graph from streets GeoJSON, finds shortest real-road paths, snap-to-street                            |
-| **MDCVRP Solver**    | `lib/engine/mdcvrp.ts`  | Multi-Depot Capacitated Vehicle Routing: assigns trucks to points, bin-packing, nearest-neighbor + 2-opt optimization |
-| **Spatial Analysis** | `lib/spatial/index.ts`  | Point-in-Polygon, density analysis, coverage circles, AI station placement suggestions                                |
-
----
-
 ## Coding Conventions
 
 ### General
@@ -233,138 +285,121 @@ Three user roles with distinct capabilities:
 - **Target**: ES2022
 - **JSX**: `react-jsx` transform (no React import needed for JSX)
 - **UI Language**: Arabic only — all user-facing text in Arabic, RTL layout
+- **Unused params in stubs**: Prefix with `_` (e.g., `_orgId`) for TODO functions
 
 ### Naming
 
 - Components: `PascalCase.tsx` (e.g., `StationsLayer.tsx`)
 - Stores: `use[Name]Store.ts` (e.g., `useAuthStore.ts`)
+- Services: `[name]Service.ts` (e.g., `stationService.ts`)
 - Utility files: `camelCase.ts`
 - Constants: `camelCase.ts` with `UPPER_SNAKE_CASE` exports
+- DB types: `snake_case` (as returned by Supabase)
+- Local UI types: `camelCase` (mapped in stores)
 
-### State Management Pattern
+### State Management Pattern (Hybrid Approach)
 
 ```typescript
-// Zustand store pattern used throughout:
-import { create } from "zustand";
+// Store pattern: DB → Local mapping
+import { create } from 'zustand';
+import type { Trip } from '@watersync/shared';
+import * as tripService from '@/services/tripService';
 
-const useExampleStore = create<ExampleState>((set, get) => ({
-  data: [],
-  addItem: (item) => set((state) => ({ data: [...state.data, item] })),
+interface LocalTrip {
+  id: string;
+  orgId: string;        // camelCase ← db.org_id (snake_case)
+  scheduledDate: string; // camelCase ← db.scheduled_date
+  // ...
+}
+
+function mapTripToLocal(db: Trip): LocalTrip { /* ... */ }
+
+const useTripStore = create<TripStore>((set, get) => ({
+  trips: [],
+  fetchTrips: async (orgId?: string) => {
+    const dbTrips = await tripService.getTrips(orgId);
+    set({ trips: dbTrips.map(mapTripToLocal) });
+  },
 }));
 ```
-
-### Component Organization
-
-- Each feature domain has its own directory under `components/`
-- Barrel exports via `index.ts` files
-- Map layers are individual components composed in `App.tsx`
 
 ### Styling
 
 - **TailwindCSS 4** is the primary styling method
 - Global styles in `src/index.css`
-- Inline styles used sparingly for dynamic layout (flex containers in `App.tsx`)
-- Splash screen styles are inlined in `index.html` for instant render
-
-### RTL Support
-
-- `<html lang="ar" dir="rtl">` set in `index.html`
+- RTL: `<html lang="ar" dir="rtl">` set in `index.html`
 - Fonts: IBM Plex Sans Arabic, Noto Sans Arabic, Inter
-- UI text is exclusively in Arabic
 
 ---
 
-## Map Configuration
+## Key Algorithms
 
-- **Center**: Gaza Strip geographic center (defined in `lib/constants/geography.ts`)
-- **Zoom**: 10–16 range
-- **Base map**: Dual source — offline tiles (`/tiles/osm/{z}/{x}/{y}.webp`) or online OSM
-- **Layers** (9 interactive layers): Base map, Buffer Zone, Governorates, Neighborhoods, Streets, Stations, Points, Routes, Exclusion Zones
-- **Tile serving**: Custom Vite plugin serves tiles from sibling `../tiles/tiles/` directory
-
----
-
-## IndexedDB Schema (Current — Local Cache)
-
-| Store        | Key Fields                                                                                             |
-| ------------ | ------------------------------------------------------------------------------------------------------ |
-| `stations`   | id, name, lat, lng, capacity, contractedOrgs                                                           |
-| `points`     | id, name, lat, lng, type, beneficiaries, reservationStatus                                             |
-| `trips`      | id, stationId, truckId, stops[], routeGeometry                                                         |
-| `zones`      | id, type (circle/rect/polygon/street), coordinates                                                     |
-| `executions` | id, tripId, status, timestamps                                                                         |
-| `history`    | id, pointId, deliveredAt, quantity                                                                     |
-| `deliveries` | id, tripId, pointId, orgId, driverId, stationId, quantity, status, loadCoords, unloadCoords, timestamp |
+| Engine               | File                    | What It Does |
+| -------------------- | ----------------------- | ------------ |
+| **A\* Pathfinding**  | `lib/engine/routing.ts` | Builds weighted graph from streets GeoJSON, finds shortest real-road paths |
+| **MDCVRP Solver**    | `lib/engine/mdcvrp.ts`  | Multi-Depot Capacitated Vehicle Routing: bin-packing + nearest-neighbor + 2-opt |
+| **Spatial Analysis** | `lib/spatial/index.ts`  | Point-in-Polygon, density analysis, coverage circles, AI station suggestions |
 
 ---
 
-## PostgreSQL Schema (Target — Central Database on Supabase)
+## Supabase Database Tables (13 tables)
 
-> To be designed during Phase 1 implementation. Will mirror IndexedDB stores with additions:
-
-| Table           | New Fields (beyond IndexedDB)                                  |
-| --------------- | -------------------------------------------------------------- |
-| `organizations` | name, contact, status (pending/approved/rejected), approved_at |
-| `users`         | role (admin/ngo/driver), org_id, phone                         |
-| `points`        | **beneficiary_count** (families/persons)                       |
-| `weekly_plans`  | org_id, week_start, days[], status                             |
-| `audit_log`     | user_id, action, entity, entity_id, timestamp, details         |
-| `notifications` | user_id, type, message, read, created_at                       |
-
----
-
-## Performance Requirements
-
-| Requirement                    | Target                |
-| ------------------------------ | --------------------- |
-| Page load time                 | < 2 seconds           |
-| Delivery confirmation (driver) | < 2 seconds (one tap) |
-| Concurrent users               | ~200-300              |
-| Daily sync operations          | ~400-600              |
-| Daily delivery records         | ~800-1600             |
-| Driver APK size                | < 20MB                |
+| Table | Key Fields | RLS |
+|-------|-----------|-----|
+| `profiles` | id, role, full_name, org_id, is_active | ✅ |
+| `organizations` | id, name, type, contact_name, status | ✅ |
+| `stations` | id, name, lat, lng, capacity, daily_capacity | ✅ |
+| `points` | id, name, lat, lng, type, capacity, beneficiaries | ✅ |
+| `trips` | id, org_id, driver_id, station_id, status, stops, route_geometry | ✅ |
+| `deliveries` | id, trip_id, point_id, org_id, quantity, status | ✅ |
+| `reservations` | id, point_id, org_id, status, expires_at | ✅ |
+| `exclusion_zones` | id, name, zone_type, coordinates | ✅ |
+| `institution_contracts` | id, org_id, station_id, trucks_count, status | ✅ |
+| `weekly_plans` | id, org_id, week_start, plan_data, status | ✅ |
+| `drivers` | id, full_name, phone, org_id, license_number | ✅ |
+| `audit_log` | id, user_id, action, entity, details | ✅ |
+| `notifications` | id, user_id, type, message, read | ✅ |
 
 ---
 
-## Notification System
+## Known Issues & Current Work
 
-| Channel      | Usage                                                                            |
-| ------------ | -------------------------------------------------------------------------------- |
-| **In-App**   | All regular notifications (new trips, completed deliveries, reservations)        |
-| **WhatsApp** | Critical only (NGO approval/rejection, severe deficit alerts, field emergencies) |
+### Resolved ✅
+- TypeScript compilation passes cleanly (`npx tsc --noEmit → exit code 0`)
+- All service↔store API contracts match correctly
+- InsertRow/UpdateRow generics use table name strings (`'stations'`, not `Station`)
+- authService UserRole casts + null coalescing applied
+
+### Active Issues
+1. **Arabic text mojibake** — Some component files restored from Git have garbled Arabic text (PowerShell BOM encoding issue). Affects `components/`, some `stores/`, and `lib/` files.
+2. **White screen after login** — May be caused by encoding corruption or a component error (StationsPanel/SupplyDemandPanel).
+3. **Map tiles 404** — Offline tiles (`tiles/osm/{z}/{x}/{y}.webp`) not found; need to be served from sibling directory.
+
+### Next Steps (Priority Order)
+1. Fix Arabic text encoding (re-extract files from Git with proper UTF-8)
+2. Debug white screen after login
+3. Implement TODO stub services (delivery, weeklyPlan, audit, sync)
+4. Commit all current fixes
 
 ---
 
 ## Important Notes
 
-1. **Transitioning to backend**: The project is moving from fully client-side to cloud-backed. During transition, both IndexedDB and Supabase will coexist.
-2. **GeoJSON data** in `public/data/` is accurate and production-ready. Updated by a technical person at the Emergency Committee.
-3. **Offline tiles** are served from a sibling directory (`../tiles/tiles/`), not included in this repo.
-4. **Demo accounts** exist in `lib/demoAccounts.ts` for testing different roles.
-5. **Splash screen** is rendered in `index.html` (not React) for instant display before JS loads.
-6. **BroadcastChannel** syncs data across browser tabs — test with multiple tabs when working on data mutations.
-7. **No financial tracking** — the system manages logistics and quantities only.
-8. **Contracts** are between NGOs and stations, containing only: number of trucks + contract duration.
-9. **Default delivery quantity**: 15 cups per distribution point.
+1. **Monorepo**: The project uses pnpm workspaces. `packages/shared` is imported as `@watersync/shared` in `apps/web`.
+2. **Services are the ONLY Supabase interface**: Components and stores must NEVER import `supabase` client directly. Always go through service functions.
+3. **Auth flow**: `authService.ts` → `useAuthStore.ts` → `LoginScreen.tsx`. Session persistence via `supabase.auth.onAuthStateChange()`.
+4. **GeoJSON data** in `apps/web/public/data/` is accurate and production-ready.
+5. **Offline tiles** are served from a sibling directory (`../tiles/tiles/`), not included in this repo.
+6. **InsertRow/UpdateRow convention**: Always use table name strings: `InsertRow<'stations'>`, never `InsertRow<Station>`.
+7. **Branch**: `feature/expansion-v2` — ahead of `origin/feature/expansion-v2` by 1 commit.
+8. **No financial tracking** — the system manages logistics and quantities only.
 
 ---
 
-## PRD Documents Reference
+## AI Agent Git Commit Rules
 
-| Document                       | Purpose                                                                             |
-| ------------------------------ | ----------------------------------------------------------------------------------- |
-| [`FEATURES.md`](./FEATURES.md) | Complete feature list organized by implementation phases                            |
-| [`USERS.md`](./USERS.md)       | User personas, permissions, and detailed user journeys                              |
-| [`SPEC.md`](./SPEC.md)         | Final technical specification — architecture, DB schema, auth, sync, and deployment |
-| [`README.md`](./README.md)     | Project overview, status, and setup instructions                                    |
-
----
-
-## AI Agent Git Commit Rules (Auto-Commit)
-
-When acting as an AI assistant executing terminal commands, follow these strict rules for performing `git commit` actions automatically:
-
-- **Condition for Auto-Commit:** Commit ONLY when a logical unit of work (feature, bug fix) is 100% complete OR explicitly requested by the user. Do not commit broken code mid-refactor.
-- **Pre-Commit Verification:** Run `git status` and a brief `git diff` before committing to ensure no unintended files are staged.
-- **Commit Message Format:** Use **Conventional Commits** (`feat:`, `fix:`, `docs:`, `refactor:`, `style:`, `chore:`). Ensure messages accurately reflect the work performed.
-- Detailed rules and boundaries are defined in the `.cursorrules` file.
+- **Condition for Auto-Commit:** Commit ONLY when a logical unit of work is 100% complete OR explicitly requested.
+- **Pre-Commit Verification:** Run `git status` and a brief `git diff` before committing.
+- **Commit Message Format:** Use **Conventional Commits** (`feat:`, `fix:`, `docs:`, `refactor:`, `style:`, `chore:`).
+- **NEVER replace working implementations with stubs** — if a function has Supabase calls, it's implemented. Don't replace it.
+- **NEVER rename exported functions** — stores depend on the exact function names exported by services.
