@@ -75,6 +75,8 @@ export function LayerEditorPanel({ onClose, initialTab = 'tools' }: { onClose: (
   const [osmLoading, setOsmLoading] = useState(false)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [collapsed, setCollapsed] = useState(false)
+  const [showClearConfirm, setShowClearConfirm] = useState(false)
+  const [clearConfirmText, setClearConfirmText] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
 
   // ═══ Enable editor mode on mount, disable on close ═══
@@ -421,38 +423,115 @@ export function LayerEditorPanel({ onClose, initialTab = 'tools' }: { onClose: (
 
             {/* Clear Data */}
             <Section title="مسح النظام">
-              <button onClick={() => {
-                if(window.confirm('هل أنت متأكد من مسح جميع البيانات (محطات، نقاط، مناطق خطرة، رحلات)؟ سيتم حذفها من السيرفر أيضاً. هذه العملية لا يمكن التراجع عنها.')) {
-                  clearAllAsync();
-                  
-                  // Reset map layers and boundaries to default
-                  const mapStore = useMapStore.getState();
-                  mapStore.setLayerVisibility('gov', true);
-                  mapStore.setLayerVisibility('neigh', true);
-                  mapStore.setLayerVisibility('bufferZone', true);
-                  mapStore.setLayerVisibility('streets', false);
-                  
-                  if (mapStore.map) {
-                    // GAZA_BOUNDS approximate
-                    mapStore.map.flyToBounds([
-                      [31.2, 34.2],
-                      [31.6, 34.6]
-                    ], { duration: 1.5 });
-                  }
+              {!showClearConfirm ? (
+                <button onClick={() => { setShowClearConfirm(true); setClearConfirmText('') }} style={{
+                  padding: '8px 10px', borderRadius: 8, fontSize: '0.75rem', fontWeight: 600,
+                  fontFamily: 'inherit', cursor: 'pointer', transition: 'all 0.2s',
+                  background: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.4)',
+                  color: 'rgb(239, 68, 68)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: '100%'
+                }}
+                onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(239, 68, 68, 0.15)'; e.currentTarget.style.borderColor = 'rgb(239, 68, 68)' }}
+                onMouseLeave={(e) => { e.currentTarget.style.background = 'rgba(239, 68, 68, 0.1)'; e.currentTarget.style.borderColor = 'rgba(239, 68, 68, 0.4)' }}
+                >
+                  <Trash2 size={16} /> مسح جميع البيانات بأمان
+                </button>
+              ) : (
+                <div style={{
+                  background: 'rgba(239, 68, 68, 0.06)', border: '1.5px solid rgba(239, 68, 68, 0.35)',
+                  borderRadius: 10, padding: 12, display: 'flex', flexDirection: 'column', gap: 10,
+                  animation: 'fadeIn 0.25s ease',
+                }}>
+                  {/* Warning Header */}
+                  <div style={{
+                    display: 'flex', alignItems: 'center', gap: 8,
+                    color: '#ef4444', fontSize: '0.78rem', fontWeight: 700,
+                  }}>
+                    <AlertTriangle size={16} />
+                    <span>تحذير: عملية لا يمكن التراجع عنها</span>
+                  </div>
 
-                  addNotification('تم مسح جميع البيانات والعودة للوضع الافتراضي', 'success');
-                }
-              }} style={{
-                padding: '8px 10px', borderRadius: 8, fontSize: '0.75rem', fontWeight: 600,
-                fontFamily: 'inherit', cursor: 'pointer', transition: 'all 0.2s',
-                background: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.4)',
-                color: 'rgb(239, 68, 68)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: '100%'
-              }}
-              onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(239, 68, 68, 0.15)'; e.currentTarget.style.borderColor = 'rgb(239, 68, 68)' }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = 'rgba(239, 68, 68, 0.1)'; e.currentTarget.style.borderColor = 'rgba(239, 68, 68, 0.4)' }}
-              >
-                <Trash2 size={16} /> مسح جميع البيانات بأمان
-              </button>
+                  {/* Description */}
+                  <div style={{
+                    fontSize: '0.72rem', color: 'var(--text-muted)', lineHeight: 1.6,
+                  }}>
+                    سيتم حذف جميع البيانات (محطات، نقاط، مناطق خطرة، رحلات) من السيرفر وقاعدة البيانات المحلية نهائياً.
+                  </div>
+
+                  {/* Confirmation Input */}
+                  <div>
+                    <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text)', marginBottom: 4 }}>
+                      اكتب <span style={{ color: '#ef4444', fontWeight: 800, letterSpacing: '0.5px' }}>تأكيد</span> للمتابعة
+                    </div>
+                    <input
+                      value={clearConfirmText}
+                      onChange={e => setClearConfirmText(e.target.value)}
+                      placeholder="اكتب هنا: تأكيد"
+                      autoFocus
+                      dir="rtl"
+                      style={{
+                        ...inputSt,
+                        borderColor: clearConfirmText === 'تأكيد' ? '#22c55e' : 'rgba(239, 68, 68, 0.4)',
+                        background: clearConfirmText === 'تأكيد' ? 'rgba(34, 197, 94, 0.06)' : 'var(--bg-elevated)',
+                        textAlign: 'center', fontWeight: 700, fontSize: '0.82rem', letterSpacing: '1px',
+                        transition: 'all 0.3s ease',
+                      }}
+                    />
+                  </div>
+
+                  {/* Action Buttons */}
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button
+                      disabled={clearConfirmText !== 'تأكيد'}
+                      onClick={() => {
+                        clearAllAsync();
+
+                        // Reset map layers and boundaries to default
+                        const mapStore = useMapStore.getState();
+                        mapStore.setLayerVisibility('gov', true);
+                        mapStore.setLayerVisibility('neigh', true);
+                        mapStore.setLayerVisibility('bufferZone', true);
+                        mapStore.setLayerVisibility('streets', false);
+
+                        if (mapStore.map) {
+                          mapStore.map.flyToBounds([
+                            [31.2, 34.2],
+                            [31.6, 34.6]
+                          ], { duration: 1.5 });
+                        }
+
+                        addNotification('تم مسح جميع البيانات والعودة للوضع الافتراضي', 'success');
+                        setShowClearConfirm(false);
+                        setClearConfirmText('');
+                      }}
+                      style={{
+                        flex: 1, padding: '8px 10px', borderRadius: 8, fontSize: '0.75rem', fontWeight: 700,
+                        fontFamily: 'inherit', cursor: clearConfirmText === 'تأكيد' ? 'pointer' : 'not-allowed',
+                        transition: 'all 0.3s ease', border: 'none',
+                        background: clearConfirmText === 'تأكيد'
+                          ? 'linear-gradient(135deg, #dc2626, #b91c1c)'
+                          : 'rgba(239, 68, 68, 0.15)',
+                        color: clearConfirmText === 'تأكيد' ? '#fff' : 'rgba(239, 68, 68, 0.4)',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+                        boxShadow: clearConfirmText === 'تأكيد' ? '0 4px 14px rgba(239, 68, 68, 0.35)' : 'none',
+                        transform: clearConfirmText === 'تأكيد' ? 'scale(1)' : 'scale(0.98)',
+                      }}
+                    >
+                      <Trash2 size={14} /> مسح نهائي
+                    </button>
+                    <button
+                      onClick={() => { setShowClearConfirm(false); setClearConfirmText('') }}
+                      style={{
+                        padding: '8px 14px', borderRadius: 8, fontSize: '0.75rem', fontWeight: 600,
+                        fontFamily: 'inherit', cursor: 'pointer', transition: 'all 0.2s',
+                        background: 'var(--bg-elevated)', border: '1px solid var(--glass-border)',
+                        color: 'var(--text)',
+                      }}
+                    >
+                      إلغاء
+                    </button>
+                  </div>
+                </div>
+              )}
             </Section>
 
             {/* OSM Search */}
