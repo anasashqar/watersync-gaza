@@ -28,9 +28,9 @@
     "baseUrl": ".",
     "paths": {
       "@/*": ["src/*"],
-      "@watersync/shared": ["packages/shared/src/index.ts"],
-      "@watersync/shared/*": ["packages/shared/src/*"]
+      "@watersync/shared": ["../../packages/shared/src/index.ts"],
+      "@watersync/shared/*": ["../../packages/shared/src/*"]
     }
   },
-  "include": ["src", "packages/shared/src"]
+  "include": ["src", "../../packages/shared/src"]
 }

@@ -4,10 +4,12 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
+    "types:sync": "pnpm dlx supabase@latest gen types typescript --project-id goaiuatvuqtaeuxkscnt > packages/shared/src/types/database.types.ts",
+    "prebuild": "pnpm run types:sync",
+    "dev": "vite apps/web",
+    "build": "tsc -b apps/web/tsconfig.json && vite build apps/web",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview apps/web"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0",
@@ -38,6 +40,7 @@
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.4.24",
     "globals": "^16.5.0",
+    "supabase": "^2.84.10",
     "tailwindcss": "^4.2.1",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.48.0",

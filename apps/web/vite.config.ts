@@ -5,7 +5,7 @@ import path from "path";
 import fs from "fs";
 
 // Path to the sibling project containing offline map tiles
-const tilesDir = path.resolve(__dirname, "../tiles/tiles");
+const tilesDir = path.resolve(__dirname, "../../tiles/tiles");
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -51,11 +51,11 @@ export default defineConfig({
     open: true,
     fs: {
       // Allow serving files from the parent directory (for tiles)
-      allow: [path.resolve(__dirname, "..")],
+      allow: [path.resolve(__dirname, "../..")],
     },
   },
   build: {
-    outDir: "dist",
+    outDir: "../../dist",
     sourcemap: true,
   },
 });
