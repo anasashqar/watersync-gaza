@@ -47,12 +47,14 @@ export interface LocalTrip {
 /** Parse stops JSON from DB into typed array */
 function parseStops(stops: Json): LocalTripStop[] {
   if (!Array.isArray(stops)) return [];
-  return stops.map((s: Record<string, unknown>) => ({
-    pointId: (s.point_id as string) ?? '',
-    order: (s.order as number) ?? 0,
-    demand: (s.demand as number) ?? 0,
-    status: (s.status as LocalTripStop['status']) ?? 'pending',
-  }));
+  return stops
+    .filter((s): s is Record<string, Json | undefined> => s !== null && typeof s === 'object' && !Array.isArray(s))
+    .map((s) => ({
+      pointId: String(s.point_id ?? ''),
+      order: Number(s.order ?? 0),
+      demand: Number(s.demand ?? 0),
+      status: (String(s.status ?? 'pending') as LocalTripStop['status']),
+    }));
 }
 
 /** Convert local stops back to DB format */
@@ -223,8 +225,8 @@ export const useTripStore = create<TripStore>((set, get) => ({
         station_id: input.stationId,
         plan_id: input.planId ?? null,
         scheduled_date: input.scheduledDate,
-        stops: input.stops ? serializeStops(input.stops) : [],
-        route_geometry: input.routeGeometry as Json ?? null,
+        stops: input.stops ? serializeStops(input.stops) : ([] as unknown as Json),
+        route_geometry: (input.routeGeometry ?? null) as Json,
         total_distance: input.totalDistance ?? 0,
         total_demand: input.totalDemand ?? 0,
       });

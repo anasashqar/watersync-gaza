@@ -60,7 +60,9 @@
 | **اتصال Supabase + المصادقة** | ✅ مكتمل | Supabase Client + Auth Service + واجهة تسجيل الدخول مربوطة بالكامل |
 | **الحزمة المشتركة (Shared)** | ✅ مكتملة | Types + Zod Validation + Constants + Utils |
 | **عمليات CRUD (مؤسسات/محطات/نقاط)** | ✅ مكتمل | Services + Store + UI مربوطة بـ Supabase مع loading/error states |
-| **Backend API مركزي** | 🟡 قيد التنفيذ | Supabase Client جاهز — بقي: SQL Migrations + RLS |
+| **DB Migrations + RLS** | ✅ مكتمل | 13 جدول + RLS policies لجميع الجداول + triggers تلقائية |
+| **خدمات السائقين/الرحلات/الحجوزات** | ✅ مكتمل | 3 Services (25+ دالة) + 3 Zustand Stores مع Hybrid Mapping |
+| **هجرة واجهة المستخدم (UI Migration)** | 🟡 قيد التنفيذ | نقل المكونات والـ stores القديمة إلى بنية الـ monorepo الجديدة |
 | **تطبيق السائق (Android)** | 🟡 قيد التنفيذ | Supabase Client + Auth Service جاهزان — بقي: واجهات التطبيق |
 | **المزامنة المركزية** | 🔲 قيد التخطيط | Offline Queue + Server Sync |
 | **نظام الإشعارات** | 🔲 قيد التخطيط | In-App فقط (بدون WhatsApp) |
@@ -68,7 +70,7 @@
 | **عدد المستفيدين** | 🔲 قيد التخطيط | ربط عائلات/أشخاص بنقاط التوزيع |
 | **اختبارات آلية** | 🔲 لم يُبدأ بعد | Unit + Integration + E2E |
 
-> **الإصدار الحالي:** `0.3.0` — عمليات CRUD للمؤسسات والمحطات والنقاط مربوطة بـ Supabase
+> **الإصدار الحالي:** `0.4.0` — خدمات السائقين والرحلات والحجوزات مع Zustand Stores و DB Migrations كاملة
 
 ---
 

@@ -8,7 +8,7 @@
  * Services return these DB types → Stores map them to local UI types.
  */
 
-import type { Tables, TablesInsert, TablesUpdate } from './database.types';
+import type { Database, Tables, TablesInsert, TablesUpdate } from './database.types';
 
 // ============================================
 // Semantic Table Row Aliases (Read)
@@ -54,31 +54,17 @@ export type Notification = Tables<'notifications'>;
 export type AuditLog = Tables<'audit_log'>;
 
 // ============================================
-// Insert Row Aliases (Create)
+// Insert/Update Row Helpers
 // ============================================
 
+/** All available table names from the public schema */
+export type TableName = keyof Database['public']['Tables'] & string;
+
 /** Helper type: extract the Insert shape for a given table */
-export type InsertRow<T extends keyof DatabaseTables> = TablesInsert<T>;
+export type InsertRow<T extends TableName> = TablesInsert<T>;
 
 /** Helper type: extract the Update shape for a given table */
-export type UpdateRow<T extends keyof DatabaseTables> = TablesUpdate<T> & { id: string };
-
-// Internal helper — all table names
-type DatabaseTables = {
-  stations: unknown;
-  points: unknown;
-  organizations: unknown;
-  drivers: unknown;
-  trips: unknown;
-  reservations: unknown;
-  deliveries: unknown;
-  institution_contracts: unknown;
-  profiles: unknown;
-  exclusion_zones: unknown;
-  weekly_plans: unknown;
-  notifications: unknown;
-  audit_log: unknown;
-};
+export type UpdateRow<T extends TableName> = TablesUpdate<T> & { id: string };
 
 // ============================================
 // Common domain types used across the system
