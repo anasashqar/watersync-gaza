@@ -20,13 +20,17 @@ export interface CoreState {
   /** When set, only this NGO's routes/coverage are shown on the map */
   activeNGOFilter: string | null
 
-  // Station CRUD
+  // ── Loading & Error State (Supabase CRUD) ──
+  isLoadingData: boolean
+  dataError: string | null
+
+  // Station CRUD (synchronous — local state)
   addStation: (station: Station) => void
   updateStation: (id: string, updates: Partial<Station>) => void
   removeStation: (id: string) => void
   setStations: (stations: Station[]) => void
 
-  // Point CRUD
+  // Point CRUD (synchronous — local state)
   addPoint: (point: Point) => void
   updatePoint: (id: string, updates: Partial<Point>) => void
   removePoint: (id: string) => void
@@ -56,6 +60,16 @@ export interface CoreState {
   // Computed helpers
   getStationById: (id: string) => Station | undefined
   getPointById: (id: string) => Point | undefined
+
+  // ── Async CRUD — Supabase-backed ──
+  fetchStationsFromSupabase: () => Promise<void>
+  fetchPointsFromSupabase: () => Promise<void>
+  createStationAsync: (station: Station) => Promise<boolean>
+  updateStationAsync: (id: string, updates: Partial<Station>) => Promise<boolean>
+  deleteStationAsync: (id: string) => Promise<boolean>
+  createPointAsync: (point: Point) => Promise<boolean>
+  updatePointAsync: (id: string, updates: Partial<Point>) => Promise<boolean>
+  deletePointAsync: (id: string) => Promise<boolean>
 }
 
 export interface ReservationState {
