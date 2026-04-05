@@ -375,16 +375,12 @@ const useTripStore = create<TripStore>((set, get) => ({
 
 ### Active Issues
 
-1. **Arabic text mojibake** — Some component files restored from Git have garbled Arabic text (PowerShell BOM encoding issue). Affects `components/`, some `stores/`, and `lib/` files.
-2. **White screen after login** — May be caused by encoding corruption or a component error (StationsPanel/SupplyDemandPanel).
-3. **Map tiles 404** — Offline tiles (`tiles/osm/{z}/{x}/{y}.webp`) not found; need to be served from sibling directory.
+1. **Stubs remaining** — Need to write code for the remaining stub services (delivery, weeklyPlan, audit, sync).
 
 ### Next Steps (Priority Order)
 
-1. Fix Arabic text encoding (re-extract files from Git with proper UTF-8)
-2. Debug white screen after login
-3. Implement TODO stub services (delivery, weeklyPlan, audit, sync)
-4. Commit all current fixes
+1. Implement TODO stub services (delivery, weeklyPlan, audit, sync)
+2. Commit all current fixes
 
 ---
 
