@@ -11,7 +11,7 @@
 > **آخر تحديث:** 2026-04-03
 > **حالة الوثيقة:** معتمدة — جاهزة للتنفيذ
 > **الخيار المعماري:** Supabase-Centric (الخيار 1) مع قابلية التوسع للخيار 2
-> **المراجع:** [FEATURES.md](./FEATURES.md) · [USERS.md](./USERS.md) · [CLAUDE.md](./CLAUDE.md)
+> **المراجع:** [FEATURES.md](./FEATURES.md) · [USERS.md](./USERS.md) · [CLAUDE.md](./CLAUDE.md) · [CODE_HEALTH_REPORT.md](./CODE_HEALTH_REPORT.md)
 
 ---
 
@@ -721,6 +721,6 @@ watersync/
 **هذه الوثيقة هي المرجع التقني النهائي لبناء النظام الإنتاجي.**
 تُحدَّث مع كل قرار تقني جديد.
 
-**المراجع:** [FEATURES.md](./FEATURES.md) · [USERS.md](./USERS.md) · [CLAUDE.md](./CLAUDE.md)
+**المراجع:** [FEATURES.md](./FEATURES.md) · [USERS.md](./USERS.md) · [CLAUDE.md](./CLAUDE.md) · [CODE_HEALTH_REPORT.md](./CODE_HEALTH_REPORT.md)
 
 </div>
