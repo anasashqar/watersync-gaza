@@ -10,9 +10,11 @@ export function LoginScreen() {
 
   return (
     <div style={{
-      display: 'flex', minHeight: '100vh', width: '100vw',
+      display: 'flex', height: '100vh', width: '100%',
       background: 'linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%)',
-      alignItems: 'center', justifyContent: 'center',
+      justifyContent: 'center',
+      overflowY: 'auto', overflowX: 'hidden',
+      padding: 'clamp(8px, 2vh, 24px) 16px',
       fontFamily: 'var(--font-sans)', direction: 'rtl'
     }}>
       {/* Decorative background shapes */}
@@ -20,28 +22,35 @@ export function LoginScreen() {
       <div style={{ position: 'absolute', bottom: -100, left: -100, width: 300, height: 300, background: 'rgba(16,185,129,0.1)', borderRadius: '50%', filter: 'blur(60px)' }} />
 
       <div style={{
-        background: '#fff', borderRadius: 24, padding: '40px 48px',
+        background: '#fff', borderRadius: 24,
+        padding: 'clamp(18px, 3.2vh, 32px) clamp(22px, 4vw, 40px)',
         width: '100%', maxWidth: 440,
+        margin: 'auto',
+        flexShrink: 0,
         boxShadow: '0 20px 40px rgba(0,0,0,0.08), 0 1px 3px rgba(0,0,0,0.05)',
         position: 'relative', zIndex: 10,
         overflow: 'hidden'
       }}>
         
         {/* Header / Logo */}
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginBottom: 32 }}>
+        <div style={{
+          display: 'flex', flexDirection: 'column', alignItems: 'center',
+          marginBottom: 'clamp(12px, 2.4vh, 24px)'
+        }}>
           <div style={{
-            width: 72, height: 72, borderRadius: 20,
+            width: 'clamp(46px, 7.5vh, 64px)', height: 'clamp(46px, 7.5vh, 64px)',
+            borderRadius: 'clamp(13px, 2.2vh, 18px)',
             background: 'linear-gradient(135deg, #38bdf8 0%, #0284c7 100%)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-            color: '#fff', marginBottom: 16,
+            color: '#fff', marginBottom: 'clamp(6px, 1.2vh, 12px)', flexShrink: 0,
             boxShadow: '0 10px 20px rgba(2,132,199,0.2)'
           }}>
-            <Droplet size={36} strokeWidth={2.5} />
+            <Droplet size="55%" strokeWidth={2.5} />
           </div>
-          <h1 style={{ margin: 0, fontSize: '1.75rem', fontWeight: 800, color: '#0f172a' }}>
+          <h1 style={{ margin: 0, fontSize: 'clamp(1.3rem, 3vh, 1.75rem)', fontWeight: 800, color: '#0f172a' }}>
             WaterSync
           </h1>
-          <p style={{ margin: '8px 0 0 0', color: '#64748b', fontSize: '0.95rem', fontWeight: 500 }}>
+          <p style={{ margin: 'clamp(4px, 1vh, 8px) 0 0 0', color: '#64748b', fontSize: 'clamp(0.78rem, 1.7vh, 0.95rem)', fontWeight: 500 }}>
             {mode === 'login' ? 'نظام إدارة توزيع المياه الذكي' : 'تسجيل حساب جديد'}
           </p>
         </div>
@@ -80,9 +89,9 @@ function LoginForm({ onGoRegister }: { onGoRegister: () => void }) {
 
   return (
     <>
-      <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <InputBox icon={<User size={20} />} value={username} onChange={setUsername} placeholder="اسم المستخدم أو رقم الهاتف" />
-        <InputBox icon={<Lock size={20} />} value={password} onChange={setPassword} placeholder="كلمة المرور" type="password" />
+      <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: 'clamp(9px, 1.7vh, 16px)' }}>
+        <InputBox icon={<User size={18} />} value={username} onChange={setUsername} placeholder="اسم المستخدم أو رقم الهاتف" />
+        <InputBox icon={<Lock size={18} />} value={password} onChange={setPassword} placeholder="كلمة المرور" type="password" />
 
         {error && <ErrorBox msg={error} />}
 
@@ -91,7 +100,7 @@ function LoginForm({ onGoRegister }: { onGoRegister: () => void }) {
         </button>
       </form>
 
-      <div style={{ marginTop: 20, textAlign: 'center' }}>
+      <div style={{ marginTop: 'clamp(12px, 2vh, 20px)', textAlign: 'center' }}>
         <span style={{ color: '#64748b', fontSize: '0.9rem' }}>ليس لديك حساب؟ </span>
         <button onClick={onGoRegister} style={{ background:'none', border:'none', color:'#0284c7', fontWeight:700, cursor:'pointer', fontSize:'0.9rem', fontFamily:'inherit' }}>
           انشئ حساباً الآن
@@ -100,12 +109,12 @@ function LoginForm({ onGoRegister }: { onGoRegister: () => void }) {
 
       {/* Quick Demo Access */}
       <div style={{
-        marginTop: 24, paddingTop: 20,
+        marginTop: 'clamp(12px, 2.2vh, 24px)', paddingTop: 'clamp(10px, 1.8vh, 20px)',
         borderTop: '1px solid #e2e8f0',
       }}>
         <p style={{
           textAlign: 'center', color: '#94a3b8',
-          fontSize: '0.78rem', fontWeight: 600, margin: '0 0 12px 0',
+          fontSize: '0.75rem', fontWeight: 600, margin: '0 0 clamp(6px, 1.2vh, 12px) 0',
           letterSpacing: '0.02em',
         }}>
           دخول سريع للعرض
@@ -123,7 +132,7 @@ function LoginForm({ onGoRegister }: { onGoRegister: () => void }) {
         {/* NGOs row */}
         <p style={{
           textAlign: 'center', color: '#94a3b8',
-          fontSize: '0.72rem', fontWeight: 600, margin: '10px 0 6px 0',
+          fontSize: '0.72rem', fontWeight: 600, margin: 'clamp(6px, 1.1vh, 10px) 0 6px 0',
         }}>
           دخول كمؤسسة منسقة
         </p>
@@ -300,7 +309,7 @@ function InputBox({ icon, value, onChange, placeholder, type = 'text' }: any) {
     <div style={{ 
       display: 'flex', alignItems: 'center', gap: 12,
       border: active ? '2px solid #38bdf8' : '2px solid #e2e8f0', 
-      borderRadius: 12, padding: '12px 16px', 
+      borderRadius: 12, padding: 'clamp(8px, 1.5vh, 12px) 14px',
       background: active ? '#fff' : '#f8fafc',
       transition: 'all 0.2s'
     }}>
@@ -312,7 +321,7 @@ function InputBox({ icon, value, onChange, placeholder, type = 'text' }: any) {
         placeholder={placeholder}
         style={{
           border: 'none', background: 'transparent', width: '100%',
-          fontSize: '1rem', fontWeight: 600, color: '#1e293b', outline: 'none',
+          fontSize: 'clamp(0.88rem, 1.8vh, 1rem)', fontWeight: 600, color: '#1e293b', outline: 'none',
           fontFamily: 'inherit'
         }}
       />
@@ -337,10 +346,10 @@ const inputBaseStyle: React.CSSProperties = {
 }
 
 const primaryButtonStyle: React.CSSProperties = {
-  marginTop: 8, padding: '14px', borderRadius: 12,
+  marginTop: 'clamp(4px, 0.8vh, 8px)', padding: 'clamp(10px, 1.8vh, 14px)', borderRadius: 12,
   background: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)',
   color: '#fff', border: 'none', outline: 'none', cursor: 'pointer',
-  fontSize: '1.05rem', fontWeight: 800, fontFamily: 'inherit',
+  fontSize: 'clamp(0.92rem, 1.9vh, 1.05rem)', fontWeight: 800, fontFamily: 'inherit',
   display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
   boxShadow: '0 6px 15px rgba(2,132,199,0.25)',
   transition: 'all 0.2s'
@@ -373,7 +382,7 @@ function QuickAccessBtn({ label, icon, color, onClick, full }: {
       onClick={onClick}
       style={{
         ...(full ? { width: '100%' } : { flex: 1 }),
-        padding: full ? '8px 12px' : '10px 8px',
+        padding: full ? 'clamp(6px, 1.1vh, 8px) 12px' : 'clamp(7px, 1.3vh, 10px) 8px',
         borderRadius: 10,
         background: '#f8fafc', border: '2px solid #e2e8f0',
         cursor: 'pointer', fontFamily: 'inherit',

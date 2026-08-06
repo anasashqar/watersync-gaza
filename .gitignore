@@ -40,3 +40,9 @@ dist-ssr
 *.sln
 *.sw?
 *.swp
+
+# Map Tiles (Offline Maps)
+public/tiles/
+apps/web/public/tiles/
+*.webp
+
