@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npx tsc *)",
+      "Bash(echo \"EXIT:$?\")",
+      "Bash(xargs wc -l)",
+      "Bash(cd \"d:/أنس/مشاريع 26/0_مشاريع 26/أرشيف/WaterSync/WaterSync/WaterSync\" && ls public/ && ls public/data 2>/dev/null && ls ../tiles 2>/dev/null | head -5)",
+      "Read(//d/أنس/مشاريع 26/0_مشاريع 26/أرشيف/WaterSync/WaterSync/tiles/**)",
+      "Bash(npx vite *)",
+      "Bash(npx eslint *)",
+      "Bash(git check-ignore *)",
+      "Bash(grep -n \"^#\\\\{1,3\\\\} \" README.md)",
+      "Bash(git rev-list *)",
+      "Bash(git ls-tree *)"
+    ]
+  }
+}
