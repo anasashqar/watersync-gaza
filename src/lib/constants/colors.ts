@@ -33,6 +33,9 @@ export const COLORS = {
 /** Unified truck capacity (15,000L) */
 export const TRUCK_CAPACITY = 15_000
 
+/** Minimum liters worth a stop — guards the greedy tour loop */
+export const MIN_PICKUP_AMOUNT = 50
+
 /** Point type → map marker shape */
 export const TYPES: Record<string, string> = {
   hospital: 'diamond',

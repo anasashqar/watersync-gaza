@@ -11,23 +11,20 @@ export function LoginScreen() {
   return (
     <div style={{
       display: 'flex', height: '100vh', width: '100%',
-      background: 'linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%)',
+      background: 'var(--bg-dark, #f1f5f9)',
       justifyContent: 'center',
       overflowY: 'auto', overflowX: 'hidden',
       padding: 'clamp(8px, 2vh, 24px) 16px',
       fontFamily: 'var(--font-sans)', direction: 'rtl'
     }}>
-      {/* Decorative background shapes */}
-      <div style={{ position: 'absolute', top: -100, right: -100, width: 400, height: 400, background: 'rgba(56,189,248,0.1)', borderRadius: '50%', filter: 'blur(60px)' }} />
-      <div style={{ position: 'absolute', bottom: -100, left: -100, width: 300, height: 300, background: 'rgba(16,185,129,0.1)', borderRadius: '50%', filter: 'blur(60px)' }} />
-
       <div style={{
-        background: '#fff', borderRadius: 24,
-        padding: 'clamp(18px, 3.2vh, 32px) clamp(22px, 4vw, 40px)',
-        width: '100%', maxWidth: 440,
+        background: '#fff', borderRadius: 'var(--radius-lg)',
+        padding: 'clamp(16px, 2.6vh, 24px) clamp(18px, 3vw, 28px)',
+        width: '100%', maxWidth: 400,
+        border: '1px solid #e2e8f0',
         margin: 'auto',
         flexShrink: 0,
-        boxShadow: '0 20px 40px rgba(0,0,0,0.08), 0 1px 3px rgba(0,0,0,0.05)',
+        boxShadow: '0 8px 24px rgba(15,23,42,0.08)',
         position: 'relative', zIndex: 10,
         overflow: 'hidden'
       }}>
@@ -38,19 +35,18 @@ export function LoginScreen() {
           marginBottom: 'clamp(12px, 2.4vh, 24px)'
         }}>
           <div style={{
-            width: 'clamp(46px, 7.5vh, 64px)', height: 'clamp(46px, 7.5vh, 64px)',
-            borderRadius: 'clamp(13px, 2.2vh, 18px)',
-            background: 'linear-gradient(135deg, #38bdf8 0%, #0284c7 100%)',
+            width: 'clamp(38px, 6vh, 46px)', height: 'clamp(38px, 6vh, 46px)',
+            borderRadius: 'var(--radius-md)',
+            background: '#0a1628',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-            color: '#fff', marginBottom: 'clamp(6px, 1.2vh, 12px)', flexShrink: 0,
-            boxShadow: '0 10px 20px rgba(2,132,199,0.2)'
+            color: '#38bdf8', marginBottom: 'clamp(6px, 1vh, 10px)', flexShrink: 0,
           }}>
-            <Droplet size="55%" strokeWidth={2.5} />
+            <Droplet size="55%" strokeWidth={2.2} />
           </div>
-          <h1 style={{ margin: 0, fontSize: 'clamp(1.3rem, 3vh, 1.75rem)', fontWeight: 800, color: '#0f172a' }}>
+          <h1 style={{ margin: 0, fontSize: 'clamp(1.15rem, 2.6vh, 1.4rem)', fontWeight: 800, color: '#0f172a' }}>
             WaterSync
           </h1>
-          <p style={{ margin: 'clamp(4px, 1vh, 8px) 0 0 0', color: '#64748b', fontSize: 'clamp(0.78rem, 1.7vh, 0.95rem)', fontWeight: 500 }}>
+          <p style={{ margin: 'clamp(4px, 1vh, 8px) 0 0 0', color: '#64748b', fontSize: '0.8rem', fontWeight: 500 }}>
             {mode === 'login' ? 'نظام إدارة توزيع المياه الذكي' : 'تسجيل حساب جديد'}
           </p>
         </div>
@@ -124,7 +120,7 @@ function LoginForm({ onGoRegister }: { onGoRegister: () => void }) {
         <QuickAccessBtn
           label="مدير النظام"
           icon={<ShieldCheck size={16} />}
-          color="#6366f1"
+          color="#2563eb"
           onClick={() => quickLogin('admin')}
           full
         />
@@ -141,7 +137,7 @@ function LoginForm({ onGoRegister }: { onGoRegister: () => void }) {
             <QuickAccessBtn
               key={ngo.id}
               label={ngo.org.nameAr}
-              icon={<span style={{ fontSize: '1rem', lineHeight: 1 }}>{ngo.org.logo}</span>}
+              icon={<Building2 size={16} />}
               color={ngo.org.color}
               onClick={() => quickLogin('ngo', ngo.id)}
             />
@@ -153,7 +149,7 @@ function LoginForm({ onGoRegister }: { onGoRegister: () => void }) {
           <QuickAccessBtn
             label="سائق ميداني"
             icon={<Truck size={16} />}
-            color="#22c55e"
+            color="#2d6a4f"
             onClick={() => quickLogin('driver')}
             full
           />
@@ -273,7 +269,7 @@ function RegisterDriverForm({ onBack, onDone }: { onBack: () => void, onDone: ()
          <div style={{position:'absolute', right:16, top:12}}><ShieldCheck size={20} color={selectedNGO ? '#0284c7' : '#94a3b8'} /></div>
          <select 
             value={selectedNGO} onChange={e => setSelectedNGO(e.target.value)}
-            style={{...inputBaseStyle, paddingRight: 44, color: selectedNGO ? '#1e293b' : '#94a3b8', border: selectedNGO ? '2px solid #38bdf8' : '2px solid #e2e8f0', appearance: 'none', background: selectedNGO ? '#fff' : '#f8fafc', cursor: 'pointer' }}
+            style={{...inputBaseStyle, paddingRight: 44, color: selectedNGO ? '#1e293b' : '#94a3b8', border: selectedNGO ? '1px solid #2563eb' : '1px solid #e2e8f0', appearance: 'none', background: selectedNGO ? '#fff' : '#f8fafc', cursor: 'pointer' }}
          >
             <option value="" disabled>-- اختر المؤسسة التابع لها --</option>
             {registeredNGOs.map(ngo => (
@@ -308,12 +304,12 @@ function InputBox({ icon, value, onChange, placeholder, type = 'text' }: any) {
   return (
     <div style={{ 
       display: 'flex', alignItems: 'center', gap: 12,
-      border: active ? '2px solid #38bdf8' : '2px solid #e2e8f0', 
-      borderRadius: 12, padding: 'clamp(8px, 1.5vh, 12px) 14px',
+      border: active ? '1px solid #2563eb' : '1px solid #e2e8f0', 
+      borderRadius: 'var(--radius-sm)', padding: 'clamp(7px, 1.2vh, 10px) 12px',
       background: active ? '#fff' : '#f8fafc',
       transition: 'all 0.2s'
     }}>
-      <div style={{ color: active ? '#0284c7' : '#94a3b8', display: 'flex' }}>{icon}</div>
+      <div style={{ color: active ? '#2563eb' : '#94a3b8', display: 'flex' }}>{icon}</div>
       <input 
         type={type}
         value={value}
@@ -333,36 +329,35 @@ function ErrorBox({ msg }: { msg: string }) {
   return (
     <div style={{
       color: '#ef4444', fontSize: '0.85rem', fontWeight: 600,
-      padding: '10px 12px', background: '#fef2f2', borderRadius: 10,
+      padding: '10px 12px', background: '#fef2f2', borderRadius: 'var(--radius-sm)',
       border: '1px solid #fca5a5', textAlign: 'center'
     }}>{msg}</div>
   )
 }
 
 const inputBaseStyle: React.CSSProperties = {
-  width: '100%', padding: '12px 16px', borderRadius: 12,
+  width: '100%', padding: '10px 14px', borderRadius: 'var(--radius-sm)',
   fontSize: '1rem', fontWeight: 600, outline: 'none', fontFamily: 'inherit',
   transition: 'all 0.2s'
 }
 
 const primaryButtonStyle: React.CSSProperties = {
-  marginTop: 'clamp(4px, 0.8vh, 8px)', padding: 'clamp(10px, 1.8vh, 14px)', borderRadius: 12,
-  background: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)',
+  marginTop: 'clamp(4px, 0.8vh, 8px)', padding: 'clamp(9px, 1.5vh, 12px)', borderRadius: 'var(--radius-sm)',
+  background: '#2563eb',
   color: '#fff', border: 'none', outline: 'none', cursor: 'pointer',
-  fontSize: 'clamp(0.92rem, 1.9vh, 1.05rem)', fontWeight: 800, fontFamily: 'inherit',
+  fontSize: '0.92rem', fontWeight: 700, fontFamily: 'inherit',
   display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-  boxShadow: '0 6px 15px rgba(2,132,199,0.25)',
   transition: 'all 0.2s'
 }
 
 const choiceBtnStyle: React.CSSProperties = {
-  display: 'flex', alignItems: 'center', gap: 16, padding: '16px 20px',
-  background: '#f8fafc', border: '2px solid #e2e8f0', borderRadius: 16,
+  display: 'flex', alignItems: 'center', gap: 16, padding: '12px 16px',
+  background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 'var(--radius-md)',
   cursor: 'pointer', fontFamily: 'inherit', transition: 'all 0.2s',
 }
 
 const iconBoxStyle = (bg: string, color: string): React.CSSProperties => ({
-  width: 48, height: 48, borderRadius: 12, background: bg, color: color,
+  width: 40, height: 40, borderRadius: 'var(--radius-md)', background: bg, color: color,
   display: 'flex', alignItems: 'center', justifyContent: 'center'
 })
 
@@ -383,8 +378,8 @@ function QuickAccessBtn({ label, icon, color, onClick, full }: {
       style={{
         ...(full ? { width: '100%' } : { flex: 1 }),
         padding: full ? 'clamp(6px, 1.1vh, 8px) 12px' : 'clamp(7px, 1.3vh, 10px) 8px',
-        borderRadius: 10,
-        background: '#f8fafc', border: '2px solid #e2e8f0',
+        borderRadius: 'var(--radius-sm)',
+        background: '#f8fafc', border: '1px solid #e2e8f0',
         cursor: 'pointer', fontFamily: 'inherit',
         display: 'flex',
         flexDirection: full ? 'row' : 'column',

@@ -52,10 +52,10 @@ interface Notification {
 
 // Read saved theme
 function getSavedTheme(): Theme {
-  if (typeof window === 'undefined') return 'dark'
+  if (typeof window === 'undefined') return 'light'
   const saved = localStorage.getItem('watersync-theme-v2')
   if (saved === 'light' || saved === 'dark') return saved
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+  return 'light'
 }
 
 export const useUIStore = create<UIState>((set, get) => ({
