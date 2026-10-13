@@ -16,6 +16,8 @@ import { NotificationRulesEngine } from '@/services/NotificationRulesEngine'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { NGOContractManager } from '@/components/onboarding/NGOContractManager'
 import { LoginScreen } from '@/components/auth/LoginScreen'
+import { DriverFieldView } from '@/components/driver'
+import { isNativeApp, isMobileViewport } from '@/lib/native'
 import { isDemoNGO, getDemoNGO, DEMO_NGOS } from '@/lib/demoAccounts'
 
 /** Current full-screen view overlay (removed for router) */
@@ -59,6 +61,21 @@ function App() {
     // Ensure sidebar is open and on trips tab (setActivePanel auto-opens sidebar)
     useUIStore.getState().setActivePanel('trips')
   }, [isAuthenticated, isDriver, institutionId])
+
+  // Driver on a phone or inside the Capacitor app: open the mobile field view
+  useEffect(() => {
+    if (!isAuthenticated || !isDriver) return
+    const openDriverView = () => {
+      if (window.location.pathname === '/' && (isNativeApp() || isMobileViewport())) {
+        navigate('/driver', { replace: true })
+      }
+    }
+    openDriverView()
+    // Re-check when the viewport crosses the phone breakpoint (rotation, devtools device mode)
+    const mq = window.matchMedia('(max-width: 768px)')
+    mq.addEventListener('change', openDriverView)
+    return () => mq.removeEventListener('change', openDriverView)
+  }, [isAuthenticated, isDriver, location.pathname]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme)
@@ -146,6 +163,16 @@ function App() {
     return <LoginScreen />
   }
 
+  // Mobile driver interface — standalone, no map/sidebar underneath
+  if (isDriver && location.pathname === '/driver') {
+    return (
+      <>
+        <DriverFieldView onClose={() => navigate('/')} />
+        <ToastContainer />
+      </>
+    )
+  }
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100dvh', width: '100vw', overflow: 'hidden' }}>
       <AppToolbar
@@ -209,8 +236,9 @@ function App() {
 
       {/* Full-screen Overlays routed by React Router */}
       <Routes>
-        <Route path="/dashboard" element={isAdmin ? <DashboardView onClose={() => navigate('/')} /> : null} />
-        <Route path="/reports" element={(isAdmin || isNGO) ? <ReportsView onClose={() => navigate('/')} /> : null} />
+        <Route path="/" element={null} />
+        <Route path="/dashboard" element={isAdmin ? <DashboardView /> : null} />
+        <Route path="/reports" element={(isAdmin || isNGO || isDriver) ? <ReportsView /> : null} />
 
       </Routes>
 

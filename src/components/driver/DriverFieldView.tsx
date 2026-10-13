@@ -1,41 +1,20 @@
 /**
- * WaterSync — Driver Field View (Simplified)
- * واجهة ميدانية مبسطة للسائق فقط: بطاقات مهام كبيرة + تأكيد تسليم سريع
- * مصممة لتكون PWA-ready — بسيطة وسهلة الاستخدام في الميدان
+ * WaterSync — Driver Field View
+ * الواجهة الأساسية لتطبيق السائق (Capacitor) ومسار /driver على الويب
+ * الرئيسية: رحلة اليوم + قائمة المهام. التنفيذ من شاشة الرحلة.
  */
-import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { useDataStore } from '@/stores/useDataStore'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { useUIStore } from '@/stores/useUIStore'
 import { RESERVATION_STATUS } from '@/lib/constants/colors'
 import type { Point, DeliveryRecord } from '@/types'
+import { getCurrentGPS, watchGPS, isNativeApp, isMobileViewport, type GPSPosition } from '@/lib/native'
+import { DriverTripScreen, type DriverTripView } from './DriverTripScreen'
+import * as S from './driverStyles'
 import {
-  X, Truck, MapPin, CheckCircle2,
-  Droplets, Wifi, WifiOff, User,
-  Shield, AlertTriangle, ArrowLeft, Navigation,
-  Package, Eye, Route, ChevronDown, ChevronRight,
+  X, Check, AlertTriangle, ArrowRight, Route, ChevronLeft, RefreshCw, LogOut,
 } from 'lucide-react'
-
-/* ═══════ Types ═══════ */
-interface GPSPosition {
-  lat: number
-  lng: number
-  accuracy: number
-  timestamp: number
-}
-
-/* ═══════ GPS Helper ═══════ */
-function getCurrentGPS(): Promise<GPSPosition> {
-  return new Promise((resolve) => {
-    const gazaCenter = { lat: 31.5017, lng: 34.4668 }
-    resolve({
-      lat: gazaCenter.lat + (Math.random() - 0.5) * 0.02,
-      lng: gazaCenter.lng + (Math.random() - 0.5) * 0.02,
-      accuracy: Math.round(5 + Math.random() * 15),
-      timestamp: Date.now(),
-    })
-  })
-}
 
 /* ═══════ Main Component ═══════ */
 export function DriverFieldView({ onClose }: { onClose: () => void }) {
@@ -46,12 +25,17 @@ export function DriverFieldView({ onClose }: { onClose: () => void }) {
   const deliveries = useDataStore((s) => s.deliveries)
   const institutions = useDataStore((s) => s.institutions)
   const institutionId = useAuthStore((s) => s.institutionId)
+  const userId = useAuthStore((s) => s.user?.id)
   const addNotification = useUIStore((s) => s.addNotification)
+  const logout = useAuthStore((s) => s.logout)
+  // On phones the desktop dashboard doesn't fit — offer logout instead of close
+  const isPhone = isNativeApp() || isMobileViewport()
 
   const [confirmingPoint, setConfirmingPoint] = useState<Point | null>(null)
   const [gps, setGPS] = useState<GPSPosition | null>(null)
-  const [isOnline, setIsOnline] = useState(true)
+  const [isOnline, setIsOnline] = useState(navigator.onLine)
   const [showPreview, setShowPreview] = useState(false)
+  const [tripsLoading, setTripsLoading] = useState(false)
   const trips = useDataStore((s) => s.trips)
 
   // ── Get assigned tasks ──
@@ -83,9 +67,8 @@ export function DriverFieldView({ onClose }: { onClose: () => void }) {
 
   // ── GPS polling ──
   useEffect(() => {
-    getCurrentGPS().then(setGPS)
-    const interval = setInterval(() => getCurrentGPS().then(setGPS), 10000)
-    return () => clearInterval(interval)
+    getCurrentGPS().then((pos) => pos && setGPS(pos))
+    return watchGPS(setGPS)
   }, [])
 
   // ── Online/Offline ──
@@ -96,10 +79,27 @@ export function DriverFieldView({ onClose }: { onClose: () => void }) {
     return () => { window.removeEventListener('online', toggle); window.removeEventListener('offline', toggle) }
   }, [])
 
+  // Trip screen is the driver's main workspace — open it once trips arrive
+  const autoOpened = useRef(false)
+  useEffect(() => {
+    if (!autoOpened.current && myTrips.length > 0) {
+      autoOpened.current = true
+      setShowPreview(true)
+    }
+  }, [myTrips.length])
+
+  // ── Trips: planned routes live in the local store (offline-first) ──
+  const refreshTrips = useCallback(async () => {
+    setTripsLoading(true)
+    const count = useDataStore.getState().trips.length
+    addNotification(count > 0 ? `الرحلات: ${count}` : 'لا توجد رحلات', 'info')
+    setTripsLoading(false)
+  }, [addNotification])
+
   // ── Actions ──
   const handleStartDelivery = useCallback((pointId: string) => {
     updateReservationStatus(pointId, 'in_transit')
-    addNotification('🚛 بدأ التوصيل — الشاحنة في الطريق', 'info')
+    addNotification('انطلقت الشاحنة', 'info')
   }, [updateReservationStatus, addNotification])
 
   const handleArrived = useCallback((point: Point) => {
@@ -108,26 +108,27 @@ export function DriverFieldView({ onClose }: { onClose: () => void }) {
 
   const handleConfirmDelivery = useCallback(
     async (point: Point, receiverName: string, confirmedLiters: number, notes: string) => {
-      const gpsNow = await getCurrentGPS()
+      const gpsNow = (await getCurrentGPS()) ?? gps
+      const gpsCoords: [number, number] | null = gpsNow ? [gpsNow.lat, gpsNow.lng] : null
       const delivery: DeliveryRecord = {
         id: `del_${Date.now()}`,
         tripId: 'field_direct',
         pointId: point.id,
         institutionId: institutionId || 'unknown',
-        driverId: 'driver_demo',
+        driverId: userId || 'unknown',
         stationId: 'field',
         liters: confirmedLiters,
         status: 'unloaded',
         loadedAt: null,
         loadedGPS: null,
         unloadedAt: new Date().toISOString(),
-        unloadedGPS: [gpsNow.lat, gpsNow.lng],
+        unloadedGPS: gpsCoords,
         receipt: {
           receiverName,
           confirmedLiters,
           notes: notes || '',
           confirmedAt: new Date().toISOString(),
-          confirmedGPS: [gpsNow.lat, gpsNow.lng],
+          confirmedGPS: gpsCoords,
         },
         createdAt: new Date().toISOString(),
         pendingSync: !isOnline,
@@ -138,186 +139,144 @@ export function DriverFieldView({ onClose }: { onClose: () => void }) {
       setTimeout(() => {
         updateReservationStatus(point.id, 'verified')
         updateDelivery(delivery.id, { status: 'verified' })
-        addNotification('✅ تم التحقق — العملية مكتملة', 'success')
+        addNotification('تم التأكيد', 'success')
       }, 3000)
 
       setConfirmingPoint(null)
-      addNotification(`📦 تم تسجيل التسليم — "${point.name}"`, 'success')
+      addNotification(`تم التوزيع: ${point.name}`, 'success')
     },
-    [institutionId, isOnline, addDelivery, updateReservationStatus, updateDelivery, addNotification]
+    [institutionId, userId, isOnline, gps, addDelivery, updateReservationStatus, updateDelivery, addNotification]
   )
 
-  // ══════ Trip Preview Screen ══════
-  if (showPreview) {
-    return (
-      <TripPreviewScreen
-        trips={myTrips}
-        ngoName={myNGO?.name || 'غير محدد'}
-        ngoColor={myNGO?.color || '#3b82f6'}
-        onClose={() => setShowPreview(false)}
-      />
-    )
-  }
-
-  // ══════ Confirmation Screen ══════
+  // ══════ Collection form (above everything) ══════
   if (confirmingPoint) {
     return (
       <QuickConfirmScreen
         point={confirmingPoint}
         gps={gps}
-        onConfirm={(name, liters, notes) => handleConfirmDelivery(confirmingPoint, name, liters, notes)}
+        onConfirm={(name, tons, notes) => handleConfirmDelivery(confirmingPoint, name, tons, notes)}
         onCancel={() => setConfirmingPoint(null)}
       />
     )
   }
 
+  // ══════ Trip screen ══════
+  if (showPreview) {
+    return (
+      <DriverTripScreen
+        trips={myTrips as DriverTripView[]}
+        points={points}
+        gps={gps}
+        loading={tripsLoading}
+        onStart={handleStartDelivery}
+        onArrived={handleArrived}
+        onRefresh={refreshTrips}
+        onClose={() => setShowPreview(false)}
+      />
+    )
+  }
+
+  const stopCount = myTrips.reduce((n: number, t: any) => n + (t.stops?.length || 0), 0)
+
+  // ══════ Home ══════
   return (
-    <div style={{
-      position: 'fixed', inset: 0, zIndex: 2000,
-      background: 'var(--bg-dark)', color: 'var(--text)',
-      display: 'flex', flexDirection: 'column',
-      fontFamily: 'inherit',
-      animation: 'fadeIn 0.2s ease',
-    }}>
-      {/* ──── Compact Header ──── */}
-      <div style={{
-        background: 'linear-gradient(135deg, rgba(37,99,235,0.95) 0%, rgba(15,23,42,0.95) 100%)',
-        backdropFilter: 'blur(10px)', color: '#ffffff',
-        padding: '0 24px', height: 64, flexShrink: 0,
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        boxShadow: 'var(--shadow-md)',
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <div style={{
-            width: 36, height: 36, borderRadius: 10,
-            background: 'var(--primary)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-          }}>
-            <Truck size={18} color="#fff" />
-          </div>
-          <div>
-            <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#fff' }}>سائق التوصيل</div>
-            {myNGO && (
-              <div style={{ fontSize: '0.65rem', color: myNGO.color, fontWeight: 600 }}>
-                {myNGO.name}
-              </div>
-            )}
-          </div>
+    <div style={{ ...S.screen, zIndex: 2000 }}>
+      <div style={S.header}>
+        <div style={{ flex: 1, minWidth: 0, paddingInlineStart: 4 }}>
+          <div style={S.title}>سائق</div>
+          {myNGO && <div style={{ ...S.caption, ...S.ellipsis }}>{myNGO.name}</div>}
         </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          {/* Status Pills */}
-          <StatusPill
-            color={isOnline ? '#10B981' : '#EF4444'}
-            icon={isOnline ? <Wifi size={10} /> : <WifiOff size={10} />}
-            text={isOnline ? 'متصل' : 'غير متصل'}
-          />
-          {gps && <StatusPill color="#38bdf8" icon={<Navigation size={10} />} text={`±${gps.accuracy}م`} />}
-
-          <button onClick={onClose} style={{
-            background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.2)',
-            color: '#fff', cursor: 'pointer', padding: 6, borderRadius: 8,
-            display: 'flex', alignItems: 'center',
-          }}>
-            <X size={18} />
-          </button>
-        </div>
-      </div>
-
-      {/* ──── Progress Bar ──── */}
-      <div style={{
-        padding: '12px 16px', background: 'var(--bg-card)',
-        borderBottom: '1px solid var(--glass-border)',
-        boxShadow: 'var(--shadow-sm)',
-        display: 'flex', alignItems: 'center', gap: 16,
-      }}>
-        <div style={{ flex: 1 }}>
-          <div style={{
-            display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem',
-            color: 'var(--text-muted)', marginBottom: 6, fontWeight: 700,
-          }}>
-            <span>التقدم اليومي</span>
-            <span>{completedToday.length}/{myTasks.length} مهمة</span>
-          </div>
-          <div style={{
-            height: 6, borderRadius: 10, background: 'var(--bg-dark)', border: '1px solid var(--glass-border)', overflow: 'hidden',
-          }}>
-            <div style={{
-              height: '100%', borderRadius: 10,
-              width: myTasks.length > 0 ? `${(completedToday.length / myTasks.length) * 100}%` : '0%',
-              background: 'var(--primary)',
-              transition: 'width 0.5s ease',
-            }} />
-          </div>
-        </div>
-        <div style={{
-          width: 48, height: 48, borderRadius: 12,
-          background: 'var(--primary-soft)', border: '1.5px solid rgba(37,99,235,0.2)',
-          display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-        }}>
-          <span style={{ fontSize: '1.1rem', fontWeight: 900, color: 'var(--primary)' }}>{pendingTasks.length}</span>
-          <span style={{ fontSize: '0.55rem', color: 'var(--primary)', opacity: 0.8, fontWeight: 700 }}>متبقي</span>
-        </div>
-      </div>
-
-      {/* ──── Trip Preview Button ──── */}
-      {myTrips.length > 0 && (
+        <span style={{ display: 'flex', alignItems: 'center', gap: 6, ...S.caption }}>
+          <span style={{ width: 8, height: 8, borderRadius: '50%', background: isOnline ? 'var(--success)' : '#dc2626' }} />
+          {isOnline ? 'متصل' : 'غير متصل'}
+        </span>
         <button
-          onClick={() => setShowPreview(true)}
-          style={{
-            margin: '0 12px', padding: '10px 16px', borderRadius: 12,
-            background: 'var(--bg-card)', border: '1.5px solid rgba(37,99,235,0.3)',
-            color: 'var(--primary)', fontSize: '0.85rem', fontWeight: 700,
-            cursor: 'pointer', fontFamily: 'inherit',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-            boxShadow: 'var(--shadow-sm)', transition: 'all 0.2s',
-            flexShrink: 0,
-          }}
+          onClick={isPhone ? logout : onClose}
+          aria-label={isPhone ? 'خروج' : 'إغلاق'}
+          style={S.iconBtn}
         >
-          <Eye size={18} /> معاينة الرحلات ({myTrips.length})
+          {isPhone ? <LogOut size={18} /> : <X size={18} />}
         </button>
-      )}
+      </div>
 
-      {/* ──── Tasks List ──── */}
-      <div style={{ flex: 1, overflow: 'auto', padding: '16px 12px' }}>
-        <div style={{ maxWidth: 500, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {pendingTasks.length === 0 && completedToday.length === 0 ? (
-            <div style={{
-              textAlign: 'center', padding: '80px 20px', color: 'var(--text-muted)',
-            }}>
-              <Truck size={56} style={{ marginBottom: 16, opacity: 0.3 }} />
-              <div style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: 4, color: 'var(--text)' }}>لا توجد مهام حالياً</div>
-              <div style={{ fontSize: '0.8rem' }}>ستظهر هنا نقاط التوزيع المحجوزة لك</div>
+      <div style={{ flex: 1, overflowY: 'auto', padding: '12px 12px calc(20px + env(safe-area-inset-bottom))' }}>
+        <div style={{ ...S.content, display: 'flex', flexDirection: 'column', gap: 16 }}>
+
+          {/* Today's trip */}
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button
+              onClick={() => setShowPreview(true)}
+              style={{
+                ...S.panel, flex: 1, minHeight: 56, padding: '8px 12px',
+                display: 'flex', alignItems: 'center', gap: 12,
+                cursor: 'pointer', fontFamily: 'inherit', color: 'var(--text)', textAlign: 'start',
+                borderInlineStart: `3px solid ${myTrips.length > 0 ? 'var(--primary)' : 'var(--glass-border)'}`,
+              }}
+            >
+              <Route size={20} color="var(--primary)" style={{ flexShrink: 0 }} />
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span style={{ ...S.title, display: 'block' }}>رحلتي</span>
+                <span style={{ ...S.caption, display: 'block' }}>
+                  {myTrips.length > 0 ? `${myTrips.length} رحلة · ${stopCount} محطة` : 'لا توجد رحلة'}
+                </span>
+              </span>
+              <ChevronLeft size={18} color="var(--text-muted)" />
+            </button>
+            <button onClick={refreshTrips} disabled={tripsLoading} aria-label="تحديث" style={{ ...S.iconBtn, height: 'auto', width: 48, background: 'var(--bg-card)' }}>
+              <RefreshCw size={18} style={tripsLoading ? { animation: 'spin 1s linear infinite' } : undefined} />
+            </button>
+          </div>
+
+          {/* Progress */}
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 6 }}>
+              <span style={S.title}>المهام</span>
+              <span style={S.caption}>{completedToday.length}/{myTasks.length} منجزة</span>
+            </div>
+            <div style={{ height: 3, background: 'var(--glass-border)' }}>
+              <div style={{
+                height: '100%', background: 'var(--success)', transition: 'width .4s',
+                width: myTasks.length ? `${(completedToday.length / myTasks.length) * 100}%` : '0%',
+              }} />
+            </div>
+          </div>
+
+          {/* Tasks */}
+          {myTasks.length === 0 ? (
+            <div style={{ textAlign: 'center', padding: '48px 16px', ...S.caption, fontSize: '0.85rem' }}>
+              لا توجد مهام
             </div>
           ) : (
             <>
-              {/* Active / Pending Tasks */}
-              {pendingTasks.map((point) => (
-                <FieldTaskCard
-                  key={point.id}
-                  point={point}
-                  onStart={() => handleStartDelivery(point.id)}
-                  onArrived={() => handleArrived(point)}
-                />
-              ))}
-
-              {/* Completed divider */}
-              {completedToday.length > 0 && pendingTasks.length > 0 && (
-                <div style={{
-                  display: 'flex', alignItems: 'center', gap: 10, margin: '8px 0',
-                  fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 700,
-                }}>
-                  <div style={{ flex: 1, height: 1, background: 'var(--glass-border)' }} />
-                  <span>✅ مكتملة ({completedToday.length})</span>
-                  <div style={{ flex: 1, height: 1, background: 'var(--glass-border)' }} />
+              {pendingTasks.length > 0 && (
+                <div style={{ ...S.panel, overflow: 'hidden' }}>
+                  {pendingTasks.map((point, i) => (
+                    <TaskRow
+                      key={point.id}
+                      point={point}
+                      divider={i > 0}
+                      onStart={() => handleStartDelivery(point.id)}
+                      onArrived={() => handleArrived(point)}
+                    />
+                  ))}
                 </div>
               )}
 
-              {/* Completed Tasks (compact) */}
-              {completedToday.map((point) => {
-                const del = deliveries.find((d) => d.pointId === point.id)
-                return <CompletedMini key={point.id} point={point} delivery={del} />
-              })}
+              {completedToday.length > 0 && (
+                <div>
+                  <div style={{ ...S.caption, marginBottom: 6 }}>المنجزة ({completedToday.length})</div>
+                  <div style={{ ...S.panel, overflow: 'hidden' }}>
+                    {completedToday.map((point, i) => (
+                      <CompletedRow
+                        key={point.id}
+                        point={point}
+                        delivery={deliveries.find((d) => d.pointId === point.id)}
+                        divider={i > 0}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
             </>
           )}
         </div>
@@ -326,119 +285,56 @@ export function DriverFieldView({ onClose }: { onClose: () => void }) {
   )
 }
 
-/* ═══════════════════════════════════════════
-   Field Task Card — بطاقة مهمة كبيرة وواضحة
-   ═══════════════════════════════════════════ */
-function FieldTaskCard({ point, onStart, onArrived }: {
-  point: Point
-  onStart: () => void
-  onArrived: () => void
+/* ─── Task row ─── */
+function TaskRow({ point, divider, onStart, onArrived }: {
+  point: Point; divider: boolean; onStart: () => void; onArrived: () => void
 }) {
-  const isInTransit = point.reservationStatus === 'in_transit'
+  const inTransit = point.reservationStatus === 'in_transit'
   const status = RESERVATION_STATUS[point.reservationStatus as keyof typeof RESERVATION_STATUS]
-
   return (
     <div style={{
-      background: isInTransit
-        ? 'var(--primary-soft)'
-        : 'var(--bg-card)',
-      borderRadius: 16,
-      border: isInTransit ? '1.5px solid var(--primary)' : '1px solid var(--glass-border)',
-      boxShadow: 'var(--shadow-sm)',
-      overflow: 'hidden',
-      transition: 'all 0.3s',
+      display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', minHeight: 60,
+      borderTop: divider ? '1px solid var(--glass-border)' : undefined,
+      borderInlineStart: inTransit ? '3px solid var(--success)' : '3px solid transparent',
     }}>
-      {/* In-transit animation bar */}
-      {isInTransit && (
-        <div style={{
-          height: 3,
-          background: 'linear-gradient(90deg, transparent, #3b82f6, transparent)',
-          animation: 'shimmer 2s infinite',
-        }} />
-      )}
-
-      <div style={{ padding: '16px 18px' }}>
-        {/* Point info */}
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14, marginBottom: 14 }}>
-          <div style={{
-            width: 48, height: 48, borderRadius: 14,
-            background: `${status?.color || '#6B7280'}12`,
-            border: `1.5px solid ${status?.color || '#6B7280'}30`,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontSize: '1.5rem', flexShrink: 0,
-          }}>
-            {isInTransit ? '🚛' : '📍'}
-          </div>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontWeight: 800, fontSize: '1rem', marginBottom: 4, color: 'var(--text)' }}>
-              {point.name}
-            </div>
-            <div style={{
-              display: 'flex', flexWrap: 'wrap', gap: 8,
-              fontSize: '0.73rem', color: 'var(--text-muted)', fontWeight: 600,
-            }}>
-              <span style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
-                <MapPin size={11} /> {point.governorate}
-              </span>
-              {point.neighborhood && (
-                <span style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
-                  — {point.neighborhood}
-                </span>
-              )}
-              <span style={{ display: 'flex', alignItems: 'center', gap: 3, color: 'var(--primary)' }}>
-                <Droplets size={11} /> {point.demand.toLocaleString()} لتر
-              </span>
-            </div>
-          </div>
-          {/* Status badge */}
-          <div style={{
-            padding: '5px 10px', borderRadius: 20, fontSize: '0.68rem', fontWeight: 700,
-            background: `${status?.color || '#6B7280'}15`,
-            color: status?.color || '#6B7280',
-            border: `1px solid ${status?.color || '#6B7280'}25`,
-            whiteSpace: 'nowrap',
-          }}>
-            {status?.icon} {status?.name}
-          </div>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontSize: '0.88rem', fontWeight: 700, ...S.ellipsis }}>{point.name}</div>
+        <div style={{ ...S.caption, ...S.ellipsis, marginTop: 2 }}>
+          {point.governorate}{point.neighborhood ? ` — ${point.neighborhood}` : ''} · {S.fmt(point.demand)} لتر
+          {status && <span style={{ color: status.color }}> · {status.name}</span>}
         </div>
-
-        {/* Action Button — BIG and clear */}
-        {point.reservationStatus === 'reserved' && (
-          <button onClick={onStart} style={{
-            width: '100%', padding: '14px 20px', borderRadius: 14,
-            background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
-            color: '#fff', border: 'none', fontWeight: 800, fontSize: '0.95rem',
-            cursor: 'pointer', fontFamily: 'inherit',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10,
-            boxShadow: '0 4px 15px rgba(59,130,246,0.3)',
-            transition: 'transform 0.2s, box-shadow 0.2s',
-          }}>
-            <Truck size={20} /> بدء التوصيل 🚛
-          </button>
-        )}
-
-        {isInTransit && (
-          <button onClick={onArrived} style={{
-            width: '100%', padding: '16px 20px', borderRadius: 14,
-            background: 'linear-gradient(135deg, #10B981 0%, #059669 100%)',
-            color: '#fff', border: 'none', fontWeight: 800, fontSize: '1rem',
-            cursor: 'pointer', fontFamily: 'inherit',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10,
-            boxShadow: '0 4px 20px rgba(16,185,129,0.35)',
-            transition: 'transform 0.2s, box-shadow 0.2s',
-            animation: 'pulse-glow 2s infinite',
-          }}>
-            <CheckCircle2 size={22} /> وصلت — تأكيد التسليم ✅
-          </button>
-        )}
       </div>
+      {inTransit
+        ? <button onClick={onArrived} style={{ ...S.successBtn, height: 36, fontSize: '0.8rem', padding: '0 12px' }}>تأكيد</button>
+        : <button onClick={onStart} style={{ ...S.outlineBtn, height: 36, fontSize: '0.8rem', padding: '0 12px' }}>بدء</button>}
     </div>
   )
 }
 
-/* ═══════════════════════════════════════════
-   Quick Confirm Screen — شاشة تأكيد سريعة
-   ═══════════════════════════════════════════ */
+/* ─── Completed row ─── */
+function CompletedRow({ point, delivery, divider }: { point: Point; delivery?: DeliveryRecord; divider: boolean }) {
+  const pending = delivery?.pendingSync
+  return (
+    <div style={{
+      display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px',
+      borderTop: divider ? '1px solid var(--glass-border)' : undefined,
+    }}>
+      <Check size={16} color="var(--success)" style={{ flexShrink: 0 }} />
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontSize: '0.85rem', fontWeight: 600, ...S.ellipsis }}>{point.name}</div>
+        <div style={{ ...S.caption, marginTop: 2 }}>
+          {S.fmt(delivery?.liters ?? point.demand)} لتر
+          {delivery?.receipt?.receiverName && ` · ${delivery.receipt.receiverName}`}
+        </div>
+      </div>
+      <span style={{ ...S.caption, color: pending ? 'var(--warning)' : 'var(--success)' }}>
+        {pending ? 'قيد المزامنة' : point.reservationStatus === 'verified' ? 'مؤكّد' : 'تم التوزيع'}
+      </span>
+    </div>
+  )
+}
+
+/* ─── Collection form ─── */
 function QuickConfirmScreen({ point, gps, onConfirm, onCancel }: {
   point: Point
   gps: GPSPosition | null
@@ -449,388 +345,68 @@ function QuickConfirmScreen({ point, gps, onConfirm, onCancel }: {
   const [confirmedLiters, setConfirmedLiters] = useState(point.demand)
   const [notes, setNotes] = useState('')
   const canSubmit = receiverName.trim().length >= 2 && confirmedLiters > 0
+  const now = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 
   return (
-    <div style={{
-      position: 'fixed', inset: 0, zIndex: 3000,
-      background: 'var(--bg-dark)', color: 'var(--text)',
-      display: 'flex', flexDirection: 'column',
-      fontFamily: 'inherit',
-    }}>
-      {/* Header */}
-      <div style={{
-        background: 'linear-gradient(135deg, rgba(37,99,235,0.95) 0%, rgba(15,23,42,0.95) 100%)',
-        backdropFilter: 'blur(10px)', color: '#ffffff',
-        display: 'flex', alignItems: 'center',
-        padding: '0 24px', height: 60, flexShrink: 0,
-        gap: 12,
-        boxShadow: 'var(--shadow-md)',
-      }}>
-        <button onClick={onCancel} style={{
-          background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.2)',
-          color: '#fff', cursor: 'pointer', padding: 8, borderRadius: 10,
-          display: 'flex', alignItems: 'center',
-        }}>
-          <ArrowLeft size={18} />
-        </button>
-        <Shield size={22} />
-        <span style={{ fontSize: '1.05rem', fontWeight: 700 }}>تأكيد التسليم</span>
+    <div style={{ ...S.screen, zIndex: 3500 }}>
+      <div style={S.header}>
+        <button onClick={onCancel} aria-label="رجوع" style={S.iconBtn}><ArrowRight size={20} /></button>
+        <div style={S.title}>توثيق التسليم</div>
       </div>
 
-      {/* Body */}
-      <div style={{ flex: 1, overflow: 'auto', padding: '16px 12px' }}>
-        <div style={{ maxWidth: 440, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
-          {/* Point Info Card */}
-          <div style={{
-            background: 'var(--bg-card)', borderRadius: 14, padding: 16,
-            border: '1px solid var(--glass-border)', boxShadow: 'var(--shadow-sm)',
-          }}>
-            <div style={{ fontWeight: 800, fontSize: '1.05rem', marginBottom: 6, color: 'var(--text)' }}>
-              📍 {point.name}
-            </div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: 4, fontWeight: 500 }}>
-              <span>📌 {point.governorate}{point.neighborhood ? ` — ${point.neighborhood}` : ''}</span>
-              <span>💧 الحصة: {point.demand.toLocaleString()} لتر</span>
-              {gps && <span>📍 GPS: {gps.lat.toFixed(5)}, {gps.lng.toFixed(5)}</span>}
-              <span>🕐 {new Date().toLocaleString('ar-EG')}</span>
-            </div>
+      <div style={{ flex: 1, overflowY: 'auto', padding: 12 }}>
+        <div style={{ ...S.content, display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div style={{ ...S.panel, padding: 12 }}>
+            <div style={{ fontSize: '0.95rem', fontWeight: 800, marginBottom: 8 }}>{point.name}</div>
+            <dl style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '4px 12px', margin: 0, fontSize: '0.78rem' }}>
+              <dt style={S.caption}>المنطقة</dt>
+              <dd style={{ margin: 0 }}>{point.governorate}{point.neighborhood ? ` — ${point.neighborhood}` : ''}</dd>
+              <dt style={S.caption}>المتوقع</dt>
+              <dd style={{ margin: 0 }}>{S.fmt(point.demand)} لتر</dd>
+              <dt style={S.caption}>الوقت</dt>
+              <dd style={{ margin: 0 }}><bdi>{now}</bdi></dd>
+              <dt style={S.caption}>النقطة</dt>
+              <dd style={{ margin: 0 }}><bdi>{gps ? `${gps.lat.toFixed(5)}, ${gps.lng.toFixed(5)}` : '—'}</bdi></dd>
+            </dl>
           </div>
 
-          {/* Form */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <FieldInput
-              label="اسم المستلم"
-              icon={<User size={14} />}
-              value={receiverName}
-              onChange={setReceiverName}
-              placeholder="مثال: أحمد محمد"
-              autoFocus
-            />
+          <div>
+            <label style={S.label}>مشرف النقطة</label>
+            <input value={receiverName} onChange={(e) => setReceiverName(e.target.value)} placeholder="الاسم" autoFocus style={S.input} />
+          </div>
 
-            <FieldInput
-              label="الكمية المسلّمة (لتر)"
-              icon={<Droplets size={14} />}
-              value={String(confirmedLiters)}
-              onChange={(v) => setConfirmedLiters(+v || 0)}
-              type="number"
+          <div>
+            <label style={S.label}>الكمية (لتر)</label>
+            <input
+              value={String(confirmedLiters)} onChange={(e) => setConfirmedLiters(+e.target.value || 0)}
+              type="number" inputMode="decimal" style={S.input}
             />
-
             {confirmedLiters < point.demand && (
-              <div style={{
-                padding: '10px 14px', borderRadius: 10, fontSize: '0.75rem',
-                background: 'var(--warning-soft)', border: '1px solid rgba(245,158,11,0.3)',
-                color: 'var(--warning)', display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600,
-              }}>
-                <AlertTriangle size={14} /> الكمية أقل من الحصة ({point.demand.toLocaleString()} لتر)
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6, fontSize: '0.75rem', fontWeight: 600, color: 'var(--warning)' }}>
+                <AlertTriangle size={14} /> أقل من المتوقع
               </div>
             )}
-
-            <div>
-              <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 5 }}>
-                <Package size={14} /> ملاحظات (اختياري)
-              </div>
-              <textarea
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="أي ملاحظات..."
-                style={{
-                  ...fieldInputStyle, minHeight: 60, resize: 'vertical',
-                }}
-              />
-            </div>
           </div>
 
-          {/* Confirm Button */}
+          <div>
+            <label style={S.label}>ملاحظات</label>
+            <textarea
+              value={notes} onChange={(e) => setNotes(e.target.value)}
+              style={{ ...S.input, height: 'auto', minHeight: 72, padding: '10px 12px', resize: 'vertical' }}
+            />
+          </div>
+        </div>
+      </div>
+
+      <div style={{ flexShrink: 0, padding: '10px 12px calc(10px + env(safe-area-inset-bottom))', background: 'var(--bg-card)', borderTop: '1px solid var(--glass-border)' }}>
+        <div style={S.content}>
           <button
             onClick={() => onConfirm(receiverName, confirmedLiters, notes)}
             disabled={!canSubmit}
-            style={{
-              width: '100%', padding: '16px 20px', borderRadius: 14,
-              background: canSubmit
-                ? 'linear-gradient(135deg, #10B981 0%, #059669 100%)'
-                : 'var(--bg-elevated)',
-              color: canSubmit ? '#fff' : 'var(--text-muted)',
-              border: '1px solid var(--glass-border)',
-              fontWeight: 800, fontSize: '1rem',
-              cursor: canSubmit ? 'pointer' : 'not-allowed',
-              fontFamily: 'inherit',
-              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10,
-              boxShadow: canSubmit ? '0 4px 20px rgba(16,185,129,0.3)' : 'var(--shadow-sm)',
-              transition: 'all 0.3s',
-            }}
+            style={{ ...S.successBtn, width: '100%', height: 48, opacity: canSubmit ? 1 : 0.45, cursor: canSubmit ? 'pointer' : 'not-allowed' }}
           >
-            <Shield size={20} /> تأكيد التسليم النهائي
+            <Check size={18} /> تأكيد التسليم
           </button>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-/* ═══════════════════════════════════════════
-   Completed Mini — بطاقة مهمة مكتملة مصغّرة
-   ═══════════════════════════════════════════ */
-function CompletedMini({ point, delivery }: { point: Point; delivery?: DeliveryRecord }) {
-  const isVerified = point.reservationStatus === 'verified'
-
-  return (
-    <div style={{
-      background: 'var(--bg-card)', borderRadius: 12, padding: '12px 14px',
-      border: `1px solid ${isVerified ? 'rgba(16,185,129,0.3)' : 'var(--glass-border)'}`,
-      boxShadow: 'var(--shadow-sm)',
-      display: 'flex', alignItems: 'center', gap: 12,
-    }}>
-      <span style={{ fontSize: '1.2rem' }}>{isVerified ? '✅' : '📦'}</span>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontWeight: 600, fontSize: '0.85rem', color: 'var(--text)' }}>
-           {point.name}
-           {delivery?.pendingSync && <span title="بانتظار المزامنة التلقائية عند عودة الإنترنت" style={{fontSize: '0.7rem', marginLeft: 6}}>🔄</span>}
-        </div>
-        <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'flex', gap: 6, marginTop: 4 }}>
-          <span>💧 {delivery?.liters?.toLocaleString() || point.demand.toLocaleString()} لتر</span>
-          {delivery?.receipt?.receiverName && <span>👤 {delivery.receipt.receiverName}</span>}
-        </div>
-      </div>
-      <span style={{
-        padding: '4px 10px', borderRadius: 20, fontSize: '0.65rem', fontWeight: 700,
-        background: delivery?.pendingSync ? 'var(--warning-soft)' : (isVerified ? 'var(--success-soft)' : 'var(--bg-elevated)'),
-        color: delivery?.pendingSync ? 'var(--warning)' : (isVerified ? 'var(--success)' : 'var(--text-muted)'),
-      }}>
-        {delivery?.pendingSync ? 'قيد المزامنة' : (isVerified ? 'مؤكّد' : 'تم التسليم')}
-      </span>
-    </div>
-  )
-}
-
-/* ═══════ Helper Components ═══════ */
-
-function StatusPill({ color, icon, text }: { color: string; icon: React.ReactNode; text: string }) {
-  return (
-    <div style={{
-      display: 'flex', alignItems: 'center', gap: 4,
-      padding: '3px 8px', borderRadius: 20,
-      background: `${color}15`, border: `1px solid ${color}30`,
-      fontSize: '0.62rem', fontWeight: 600, color,
-    }}>
-      {icon} {text}
-    </div>
-  )
-}
-
-function FieldInput({ label, icon, value, onChange, placeholder, type, autoFocus }: {
-  label: string; icon: React.ReactNode; value: string; onChange: (v: string) => void
-  placeholder?: string; type?: string; autoFocus?: boolean
-}) {
-  return (
-    <div>
-      <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 5 }}>
-        {icon} {label}
-      </div>
-      <input
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        type={type}
-        autoFocus={autoFocus}
-        style={fieldInputStyle}
-      />
-    </div>
-  )
-}
-
-const fieldInputStyle: React.CSSProperties = {
-  width: '100%', padding: '12px 14px', borderRadius: 12,
-  background: 'var(--bg-elevated)', border: '1.5px solid var(--glass-border)',
-  color: 'var(--text)', fontSize: '0.9rem', fontFamily: 'inherit', outline: 'none',
-  transition: 'border-color 0.2s, box-shadow 0.2s',
-}
-
-/* ═══════════════════════════════════════════
-   Trip Preview Screen — شاشة معاينة الرحلات
-   للسائق فقط: عرض فقط بدون تنفيذ
-   ═══════════════════════════════════════════ */
-function TripPreviewScreen({ trips, ngoName, ngoColor, onClose }: {
-  trips: any[]
-  ngoName: string
-  ngoColor: string
-  onClose: () => void
-}) {
-  const [expandedTrip, setExpandedTrip] = useState<string | null>(null)
-
-  return (
-    <div style={{
-      position: 'fixed', inset: 0, zIndex: 3000,
-      background: 'var(--bg-dark)', color: 'var(--text)',
-      display: 'flex', flexDirection: 'column',
-      fontFamily: 'inherit',
-    }}>
-      {/* Header */}
-      <div style={{
-        background: `linear-gradient(135deg, ${ngoColor}F2 0%, rgba(15,23,42,0.95) 100%)`,
-        backdropFilter: 'blur(10px)', color: '#ffffff',
-        display: 'flex', alignItems: 'center',
-        padding: '0 24px', height: 60, flexShrink: 0,
-        gap: 12,
-        boxShadow: 'var(--shadow-md)',
-      }}>
-        <button onClick={onClose} style={{
-          background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.2)',
-          color: '#fff', cursor: 'pointer', padding: 8, borderRadius: 10,
-          display: 'flex', alignItems: 'center',
-        }}>
-          <ArrowLeft size={18} />
-        </button>
-        <Eye size={22} />
-        <div>
-          <div style={{ fontSize: '1rem', fontWeight: 800 }}>معاينة الرحلات</div>
-          <div style={{ fontSize: '0.65rem', opacity: 0.7 }}>{ngoName} — للعرض فقط</div>
-        </div>
-      </div>
-
-      {/* Summary Bar */}
-      <div style={{
-        padding: '12px 16px', background: 'var(--bg-card)',
-        borderBottom: '1px solid var(--glass-border)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 20,
-        fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)',
-      }}>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-          <Route size={14} color={ngoColor} /> {trips.length} رحلة
-        </span>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-          <Droplets size={14} color="#3b82f6" />
-          {trips.reduce((s: number, t: any) => s + (t.demand || 0), 0).toLocaleString()} لتر
-        </span>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-          <Navigation size={14} color="#10b981" />
-          {trips.reduce((s: number, t: any) => s + (t.distance || 0), 0).toFixed(1)} كم
-        </span>
-      </div>
-
-      {/* Trip List */}
-      <div style={{ flex: 1, overflow: 'auto', padding: '16px 12px' }}>
-        <div style={{ maxWidth: 500, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {trips.length === 0 ? (
-            <div style={{
-              textAlign: 'center', padding: '80px 20px', color: 'var(--text-muted)',
-            }}>
-              <Route size={56} style={{ marginBottom: 16, opacity: 0.3 }} />
-              <div style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: 4, color: 'var(--text)' }}>لا توجد رحلات مجدولة</div>
-              <div style={{ fontSize: '0.8rem' }}>ستظهر هنا المسارات بعد تخطيط التوزيع</div>
-            </div>
-          ) : (
-            trips.map((trip: any, idx: number) => {
-              const isExpanded = expandedTrip === trip.id
-              const stops = trip.stops || []
-
-              return (
-                <div key={trip.id} style={{
-                  background: 'var(--bg-card)', borderRadius: 16,
-                  border: '1px solid var(--glass-border)',
-                  overflow: 'hidden', boxShadow: 'var(--shadow-sm)',
-                }}>
-                  {/* Trip Header */}
-                  <div
-                    onClick={() => setExpandedTrip(isExpanded ? null : trip.id)}
-                    style={{
-                      padding: '14px 16px', cursor: 'pointer',
-                      display: 'flex', alignItems: 'center', gap: 12,
-                    }}
-                  >
-                    <div style={{
-                      width: 44, height: 44, borderRadius: 12,
-                      background: `${ngoColor}15`, border: `1.5px solid ${ngoColor}30`,
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      fontSize: '1rem', fontWeight: 900, color: ngoColor,
-                      flexShrink: 0,
-                    }}>
-                      {idx + 1}
-                    </div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text)' }}>
-                        {trip.name || `رحلة ${idx + 1}`}
-                      </div>
-                      <div style={{
-                        fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600,
-                        display: 'flex', gap: 8, marginTop: 4,
-                      }}>
-                        <span>{stops.length} نقاط</span>
-                        <span>•</span>
-                        <span>{(trip.distance || 0).toFixed(1)} كم</span>
-                        <span>•</span>
-                        <span style={{ color: ngoColor }}>{(trip.demand || 0).toLocaleString()} لتر</span>
-                      </div>
-                    </div>
-                    <div style={{ color: 'var(--text-muted)' }}>
-                      {isExpanded ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
-                    </div>
-                  </div>
-
-                  {/* Expanded Stop Details */}
-                  {isExpanded && (
-                    <div style={{
-                      padding: '0 16px 16px 32px',
-                      borderTop: '1px solid var(--glass-border)',
-                      animation: 'fadeIn 0.2s ease',
-                    }}>
-                      {/* Station Start */}
-                      <div style={{
-                        display: 'flex', alignItems: 'center', gap: 10,
-                        padding: '12px 0 6px', position: 'relative',
-                      }}>
-                        <div style={{
-                          width: 16, height: 16, borderRadius: 4,
-                          background: ngoColor, flexShrink: 0,
-                        }} />
-                        <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text)' }}>
-                          🏭 {trip.station?.name || 'محطة الانطلاق'}
-                        </span>
-                      </div>
-
-                      {/* Stops */}
-                      {stops.map((stop: any, si: number) => (
-                        <div key={stop.id || si} style={{
-                          display: 'flex', alignItems: 'center', gap: 10,
-                          padding: '6px 0',
-                          borderRight: `2px solid ${ngoColor}30`,
-                          marginRight: 7,
-                          paddingRight: 14,
-                        }}>
-                          <div style={{
-                            width: 14, height: 14, borderRadius: '50%',
-                            background: '#10b981', flexShrink: 0,
-                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          }}>
-                            <span style={{ fontSize: '0.45rem', color: '#fff', fontWeight: 800 }}>{si + 1}</span>
-                          </div>
-                          <div style={{ flex: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <span style={{ fontSize: '0.78rem', color: 'var(--text)' }}>{stop.name}</span>
-                            <span style={{ fontSize: '0.72rem', color: '#10b981', fontWeight: 600 }}>
-                              {(stop.demand || 0).toLocaleString()} لتر
-                            </span>
-                          </div>
-                        </div>
-                      ))}
-
-                      {/* Return */}
-                      <div style={{
-                        display: 'flex', alignItems: 'center', gap: 10,
-                        padding: '6px 0', opacity: 0.6,
-                      }}>
-                        <div style={{
-                          width: 16, height: 16, borderRadius: 4,
-                          background: 'var(--text-muted)', flexShrink: 0,
-                        }} />
-                        <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                          ↩ العودة للمحطة
-                        </span>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )
-            })
-          )}
         </div>
       </div>
     </div>
