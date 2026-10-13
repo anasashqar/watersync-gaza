@@ -133,7 +133,7 @@ export function NeighborhoodsLayer() {
         if (stats.ngoReached > 0) {
           fillColor = '#22c55e'
           color = '#16a34a'
-          fillOpacity = isHovered ? 0.45 : 0.25
+          fillOpacity = isHovered ? 0.30 : 0.14
         } else {
           fillColor = '#94a3b8'
           color = '#64748b'
@@ -145,15 +145,15 @@ export function NeighborhoodsLayer() {
         if (reached === 0) {
           fillColor = '#ef4444'
           color = '#dc2626'
-          fillOpacity = isHovered ? 0.40 : 0.22
+          fillOpacity = isHovered ? 0.30 : 0.14
         } else if (reached < total) {
           fillColor = '#f97316'
           color = '#ea580c'
-          fillOpacity = isHovered ? 0.40 : 0.22
+          fillOpacity = isHovered ? 0.30 : 0.14
         } else {
           fillColor = '#22c55e'
           color = '#16a34a'
-          fillOpacity = isHovered ? 0.40 : 0.22
+          fillOpacity = isHovered ? 0.30 : 0.14
         }
       }
     }

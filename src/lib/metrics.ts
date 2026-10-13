@@ -245,7 +245,7 @@ export function computeMetrics({ stations, points, trips, deliveries, institutio
     },
     routes: {
       count: trips.length,
-      distanceKm: sum(trips, (t) => t.distance) / 1000,
+      distanceKm: sum(trips, (t) => t.distance),
     },
     records: {
       count: valid.length,

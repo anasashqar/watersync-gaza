@@ -49,6 +49,7 @@ export function LayerEditorPanel() {
   const createStationAsync = useDataStore(s => s.createStationAsync)
   const createPointAsync = useDataStore(s => s.createPointAsync)
   const setStations = useDataStore(s => s.setStations)
+  const setInstitutions = useDataStore(s => s.setInstitutions)
   const setPoints = useDataStore(s => s.setPoints)
   const setExclusionZones = useDataStore(s => s.setExclusionZones)
   const clearAllAsync = useDataStore(s => s.clearAllAsync)
@@ -127,6 +128,19 @@ export function LayerEditorPanel() {
     return added
   }
 
+  // ═══ Institutions are derived from station contracts, so NGO accounts see them ═══
+  const institutionsFromStations = (list: Station[]): Institution[] => {
+    const map = new Map<string, Institution>()
+    for (const st of list) for (const inst of st.institutions ?? []) {
+      const prev = map.get(inst.id)
+      const contract = { stationId: st.id, trucks: inst.trucks }
+      if (prev) {
+        prev.stationIds.push(st.id); prev.trucks += inst.trucks; prev.contracts = [...(prev.contracts ?? []), contract]
+      } else map.set(inst.id, { ...inst, stationIds: [st.id], contracts: [contract] })
+    }
+    return [...map.values()]
+  }
+
   // ═══ Import ═══
   const handleImport = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]; if (!file) return
@@ -154,6 +168,7 @@ export function LayerEditorPanel() {
         if (data.stations?.length) { 
           const valid = filterItems(data.stations)
           setStations(valid); importedStations = valid; n += valid.length 
+          setInstitutions(institutionsFromStations(valid))
         }
         if (data.points?.length) { 
           const valid = filterItems(data.points)

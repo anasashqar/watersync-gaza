@@ -707,8 +707,8 @@ const REPORT_CSS = `
 .rpt-kf-sub { margin-top: 4px; font-size: 0.68rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 
 /* Inline ratio */
-.rpt-bar { display: inline-flex; align-items: center; gap: 8px; min-width: 110px; }
-.rpt-bar-track { flex: 1; height: 5px; border-radius: var(--radius-xs); background: var(--bg-elevated); overflow: hidden; }
+.rpt-bar { display: inline-flex; align-items: center; gap: 8px; min-width: 0; width: 100%; }
+.rpt-bar-track { flex: 1; min-width: 20px; height: 5px; border-radius: var(--radius-xs); background: var(--bg-elevated); overflow: hidden; }
 .rpt-bar-track span { display: block; height: 100%; }
 .rpt-bar-num { min-width: 34px; text-align: left; font-variant-numeric: tabular-nums; font-weight: 600; }
 

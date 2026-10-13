@@ -1,0 +1,1341 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>WaterSync — العرض</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@300;400;500;600;700;800&family=Readex+Pro:wght@300;400;500;600&display=swap" rel="stylesheet" />
+<script>
+/* ============================================================
+   إعدادات العرض — عدّل هنا فقط
+   ============================================================ */
+window.CONFIG = {
+  // الصور: ضعها في مجلد assets بنفس الأسماء، أو غيّر المسار
+  photos: {
+    presenter: 'assets/me.png',          // صورة المقدّم
+    demo:      'assets/dashboard.png',   // خلفية شريحة العرض العملي
+    impact:    'assets/map.png',         // خلفية شريحة الأثر
+  },
+  presenter: {
+    name: 'أنس يوسف الأشقر',
+    role: 'طالب هندسة — جامعة الأزهر، غزة',
+  },
+  // مصادر الأرقام — تظهر بخط صغير أسفل الشريحة، اتركها فارغة لإخفائها
+  sources: {},
+};
+</script>
+<script src="data.js"></script>
+<style>
+/* =========================================================
+   Design system
+   Two acts: Act I (the crisis) on ink, Act II (Naqaa) on paper.
+   One signal color per meaning: ember = danger / unmet need,
+   green = Naqaa / served. Everything else is neutral.
+   ========================================================= */
+:root {
+  --display: "Alexandria", "Readex Pro", sans-serif;
+  --text: "Readex Pro", "Alexandria", sans-serif;
+  --ease: cubic-bezier(.2, .7, .2, 1);
+  --r-xs: 2px;
+  --r-sm: 4px;
+  --r-md: 10px;
+}
+
+.slide {
+  /* Act I — ink */
+  --bg: #111110;
+  --bg-2: #1b1a18;
+  --fg: #ece7de;
+  --fg-2: #c9c3b8;
+  --mute: #8a847a;
+  --faint: #55514b;
+  --hair: rgba(236, 231, 222, .14);
+  --signal: #f2542d;
+  --signal-soft: rgba(242, 84, 45, .12);
+  --good: #38bdf8;
+  --good-soft: rgba(56, 189, 248, .12);
+  --map-fill: rgba(236, 231, 222, .03);
+  --map-stroke: rgba(236, 231, 222, .42);
+  --station: #ece7de;
+  --road: #26241f;
+}
+.slide.light {
+  /* Act II — paper */
+  --bg: #f1eee7;
+  --bg-2: #e6e2d8;
+  --fg: #141413;
+  --fg-2: #34322e;
+  --mute: #6a655c;
+  --faint: #a39e94;
+  --hair: rgba(20, 20, 19, .14);
+  --signal: #d9431e;
+  --signal-soft: rgba(217, 67, 30, .1);
+  --good: #0369a1;
+  --good-soft: rgba(3, 105, 161, .1);
+  --map-fill: #fbfaf6;
+  --map-stroke: #8f897f;
+  --station: #141413;
+  --road: #fbfaf6;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; background: #000; overflow: hidden; }
+body { font-family: var(--text); -webkit-font-smoothing: antialiased; }
+body.idle { cursor: none; }
+
+/* ---------- Stage: fixed 1920x1080, scaled to fit ---------- */
+#stage { position: absolute; top: 50%; left: 50%; width: 1920px; height: 1080px; overflow: hidden; background: #111110; }
+.slide {
+  position: absolute; inset: 0; padding: 160px 140px 110px;
+  background: var(--bg); color: var(--fg);
+  opacity: 0; visibility: hidden;
+  transition: opacity .7s ease, visibility 0s linear .7s;
+}
+.slide.active  { opacity: 1; visibility: visible; transition: opacity .7s ease; z-index: 2; }
+.slide.leaving { opacity: 1; visibility: visible; transition: none; z-index: 1; }
+
+/* ---------- Chrome: section name + wordmark ---------- */
+.chrome {
+  position: absolute; top: 60px; right: 140px; left: 140px;
+  display: flex; justify-content: space-between; align-items: center;
+  font: 500 22px var(--text); color: var(--mute);
+}
+.chrome .sec { display: flex; align-items: center; gap: 14px; }
+.chrome .sec::before { content: ""; width: 10px; height: 10px; background: var(--signal); }
+.light .chrome .sec::before { background: var(--good); }
+.chrome .mark { font: 700 26px var(--display); color: var(--fg); letter-spacing: 0; }
+
+/* ---------- Entry animations (restart on every enter) ---------- */
+.in, .fade, .pop { opacity: 0; }
+.slide.active .in   { animation: rise .9s var(--ease) var(--d, 0s) both; }
+.slide.active .fade { animation: fade 1.1s ease var(--d, 0s) both; }
+.slide.active .pop  { animation: pop .7s var(--ease) var(--d, 0s) both; }
+.slide.leaving :is(.in, .fade, .pop) { opacity: 1; }
+@keyframes rise { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pop  { from { opacity: 0; transform: scale(.7); } to { opacity: 1; transform: none; } }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+
+.draw { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.slide.active .draw { animation: draw var(--t, 2s) ease-in-out var(--d, 0s) forwards; }
+.slide.leaving .draw { stroke-dashoffset: 0; }
+
+/* ---------- Type ---------- */
+.label { display: flex; align-items: center; gap: 16px; font: 500 26px var(--text); color: var(--mute); }
+.label::before { content: ""; width: 36px; height: 2px; background: var(--signal); }
+.light .label::before { background: var(--good); }
+h1 { font: 700 104px/1.4 var(--display); letter-spacing: -1px; }
+h2 { font: 700 76px/1.4 var(--display); letter-spacing: -.5px; }
+.lead { font: 300 38px/1.65 var(--text); color: var(--fg-2); }
+.num { font-family: var(--display); font-variant-numeric: tabular-nums lining-nums; direction: ltr; text-align: right; unicode-bidi: isolate; display: inline-block; }
+.sig { color: var(--signal); }
+.good { color: var(--good); }
+.mute { color: var(--mute); }
+.src { position: absolute; bottom: 48px; right: 140px; font: 400 20px var(--text); color: var(--faint); }
+
+/* ---------- Icons (Lucide, thin stroke) ---------- */
+.ic { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* ---------- Ruled columns (hairlines instead of cards) ---------- */
+.cols { display: grid; margin-top: 110px; }
+.cols.c3 { grid-template-columns: repeat(3, 1fr); }
+.cols.c4 { grid-template-columns: repeat(4, 1fr); }
+.cols > div { display: flex; flex-direction: column; gap: 26px; padding-inline: 48px; }
+.cols > div:first-child { padding-inline-start: 0; }
+.cols > div + div { border-inline-start: 1px solid var(--hair); }
+.cols .ico { font-size: 72px; color: var(--signal); }
+.cols .n { font: 300 96px/1 var(--display); color: var(--faint); }
+.cols .t { font: 600 44px/1.3 var(--display); }
+.cols .s { font: 300 31px/1.55 var(--text); color: var(--mute); }
+.cols.c4 .t { font-size: 38px; }
+.cols.c4 .s { font-size: 28px; }
+.light .cols .ico { color: var(--good); }
+
+/* ---------- Gaza map ---------- */
+.mapbox { display: flex; justify-content: center; }
+.gaza { width: 100%; height: 100%; overflow: visible; }
+.gaza .gov { fill: var(--map-fill); stroke: var(--map-stroke); stroke-width: 2.5; }
+.gaza .pt { fill: var(--signal); opacity: 0; transform-box: fill-box; transform-origin: center; transform: scale(0); transition: opacity .35s, transform .45s var(--ease), fill .6s ease; }
+.gaza .pt.on { opacity: 1; transform: scale(1); }
+.gaza .pt.ok { fill: var(--good); }
+.gaza .stn { fill: var(--station); opacity: 0; transition: opacity .6s; }
+.gaza .stn.on { opacity: 1; }
+
+/* ---------- Photos: graded for a documentary look ---------- */
+.photo { position: absolute; inset: 0; overflow: hidden; background: #0b0b0a; }
+.photo img { width: 100%; height: 100%; object-fit: cover; filter: grayscale(.45) contrast(1.08) brightness(.88); }
+.slide.active .photo img { animation: kenburns 14s ease-out both; }
+.slide.leaving .photo img { transform: scale(1.12) translate(-1.5%, -1%); }
+@keyframes kenburns { from { transform: scale(1.02); } to { transform: scale(1.12) translate(-1.5%, -1%); } }
+.photo::after { content: ""; position: absolute; inset: 0; background: var(--shade, linear-gradient(0deg, rgba(10, 10, 9, .94) 0%, rgba(10, 10, 9, .4) 50%, rgba(10, 10, 9, .1) 100%)); }
+.photo.missing img { display: none; }
+.photo.missing::before {
+  content: attr(data-label); position: absolute; top: 60px; left: 60px; z-index: 2;
+  padding: 16px 26px; border: 2px dashed var(--faint); border-radius: var(--r-sm);
+  font: 400 24px var(--text); color: var(--faint); direction: ltr;
+}
+.over { position: relative; z-index: 1; height: 100%; }
+
+/* ---------- Inline pictures (framed, same documentary grade) ---------- */
+.pic {
+  position: relative; overflow: hidden; border-radius: var(--r-md); background: var(--bg-2);
+  box-shadow: 0 24px 50px -18px rgba(0, 0, 0, .55), 0 0 0 1px var(--hair);
+}
+.light .pic { box-shadow: 0 24px 50px -20px rgba(20, 20, 19, .35), 0 0 0 1px var(--hair); }
+/* Inner hairline + soft vignette so photos sit in the frame instead of on it */
+.pic::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08), inset 0 -60px 80px -40px rgba(0, 0, 0, .35);
+}
+.pic.blank::after { display: none; }
+.pic img { display: block; width: 100%; height: 100%; object-fit: cover; filter: grayscale(.45) contrast(1.08) brightness(.88); }
+.pic.blank { display: grid; place-items: center; background: var(--signal-soft); }
+.pic.blank .ic { font-size: 120px; color: var(--signal); }
+.cols .pic { height: 260px; }
+
+/* ---------- Hint bar (hidden during recording) ---------- */
+#hint {
+  position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+  background: rgba(17, 17, 16, .92); color: #8a847a; border: 1px solid rgba(236, 231, 222, .14);
+  border-radius: var(--r-sm); padding: 10px 22px; font: 400 14px var(--text);
+  transition: opacity .4s; z-index: 10; white-space: nowrap;
+}
+#hint.hide { opacity: 0; pointer-events: none; }
+
+/* =========================================================
+   Slides
+   ========================================================= */
+
+/* 01 — Intro */
+#s-intro .split { display: grid; grid-template-columns: 1fr 720px; gap: 100px; height: 100%; align-items: center; }
+#s-intro .stats { display: flex; flex-direction: column; }
+#s-intro .stat { padding: 34px 0; border-bottom: 1px solid var(--hair); }
+#s-intro .stat:first-of-type { padding-top: 40px; }
+#s-intro .stat .v { font: 800 190px/1 var(--display); letter-spacing: -4px; }
+#s-intro .stat .v.m { font-size: 130px; letter-spacing: -2px; }
+#s-intro .stat .u { font: 400 34px var(--text); color: var(--mute); margin-top: 14px; }
+#s-intro .lead { margin-top: 40px; }
+#s-intro .mapbox { height: 860px; }
+
+/* 02 — Presenter */
+#s-me .photo {
+  position: absolute;
+  top: 150px;
+  bottom: 110px;
+  left: 140px;
+  width: 580px;
+  right: auto;
+  padding: 10px;
+  border-radius: 28px;
+  background: linear-gradient(155deg, rgba(236, 231, 222, .18) 0%, rgba(236, 231, 222, .04) 45%, rgba(217, 67, 30, .14) 100%);
+  box-shadow: 0 30px 80px -10px rgba(0, 0, 0, .75), 0 0 0 1px rgba(255, 255, 255, .12), 0 0 50px rgba(217, 67, 30, .08);
+  overflow: hidden;
+  display: flex;
+}
+#s-me .photo img {
+  width: 100%;
+  height: 100%;
+  flex: 1;
+  object-fit: cover;
+  object-position: center 12%;
+  border-radius: 18px;
+  filter: contrast(1.03) brightness(1.02);
+  position: relative;
+  z-index: 1;
+}
+#s-me.active .photo {
+  animation: rise .9s var(--ease) .3s both;
+}
+#s-me.active .photo img {
+  animation: none;
+}
+#s-me.leaving .photo {
+  opacity: 1;
+}
+/* No Ken Burns here: stop the generic leaving transform from zooming the portrait */
+#s-me.leaving .photo img {
+  transform: none;
+}
+#s-me .photo::after {
+  display: none;
+}
+#s-me .univ {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+#s-me .univ img {
+  width: 250px;
+  height: 250px;
+  object-fit: contain;
+  border-radius: 50%;
+  background: #ffffff;
+  padding: 12px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .18), 0 0 30px rgba(255, 255, 255, .05);
+}
+#s-me .lower { position: absolute; bottom: 0; right: 0; }
+#s-me .lower .bar { width: 64px; height: 3px; background: var(--signal); margin-bottom: 30px; }
+#s-me .name { font: 700 84px/1.35 var(--display); }
+#s-me .role { font: 300 36px var(--text); color: var(--fg-2); margin-top: 16px; }
+
+/* 03 — Firas */
+#s-firas .photo { --shade: linear-gradient(270deg, rgba(10, 10, 9, .9) 0%, rgba(10, 10, 9, .55) 38%, rgba(10, 10, 9, 0) 75%); }
+#s-firas .photo img { filter: grayscale(.3) contrast(1.06) brightness(1.05); }
+#s-firas .over { display: flex; flex-direction: column; justify-content: center; }
+#s-firas .v { font: 800 260px/1 var(--display); letter-spacing: -6px; color: var(--signal); margin-top: 30px; }
+#s-firas .u { font: 600 72px var(--display); margin-top: 6px; }
+#s-firas .when { font: 400 30px var(--text); color: var(--mute); margin-top: 36px; }
+
+/* 04 — Trucks */
+#s-trucks .head { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 56px; }
+#s-trucks .v { font: 800 190px/.9 var(--display); letter-spacing: -4px; color: var(--signal); }
+#s-trucks .u { font: 400 38px var(--text); color: var(--fg-2); margin-top: 22px; }
+#s-trucks .note { display: flex; align-items: center; gap: 18px; padding: 22px 0; border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair); font: 500 30px var(--text); color: var(--fg-2); }
+#s-trucks .note .ic { font-size: 36px; color: var(--signal); }
+#s-trucks .grid { display: grid; grid-template-columns: repeat(29, 42px); gap: 12px 14px; direction: ltr; justify-content: center; }
+#s-trucks .grid .ic { font-size: 42px; color: var(--fg); transition: color .5s ease, opacity .5s ease; }
+#s-trucks .grid .ic.dead { color: var(--faint); opacity: .35; }
+
+/* 04b — Temporary dumps: landfills out, dumps move into neighborhoods */
+#s-dumps .split { display: grid; grid-template-columns: 1fr 720px; gap: 100px; height: 100%; align-items: center; }
+#s-dumps h2 { font-size: 68px; margin-top: 24px; }
+#s-dumps .rows { margin-top: 36px; }
+#s-dumps .row { display: flex; align-items: center; gap: 22px; padding: 22px 0; border-top: 1px solid var(--hair); font: 500 32px var(--text); color: var(--fg-2); }
+#s-dumps .row:last-child { border-bottom: 1px solid var(--hair); }
+#s-dumps .row .ic { font-size: 38px; color: var(--signal); }
+#s-dumps .pic { height: 330px; margin-top: 40px; }
+#s-dumps .mapbox { height: 860px; }
+.gaza .lf rect { fill: var(--fg); }
+.gaza .lf text { font: 600 40px var(--display); fill: var(--fg); text-anchor: middle; }
+.gaza .x { fill: none; stroke: var(--signal); stroke-width: 9; stroke-linecap: round; }
+.gaza .tmp { opacity: 0; transition: opacity .4s; }
+.gaza .tmp.on { opacity: 1; }
+.gaza .tmp .halo { fill: var(--signal-soft); stroke: var(--signal); stroke-width: 1.5; stroke-opacity: .5; transform-box: fill-box; transform-origin: center; transform: scale(.2); transition: transform 1.4s var(--ease); }
+.gaza .tmp.on .halo { transform: none; }
+.gaza .tmp .core { fill: var(--signal); }
+
+/* 05 — Health / 06 — Challenges: photo above each column */
+#s-health h1 { font-size: 88px; }
+#s-health .cols { margin-top: 60px; }
+#s-challenges .cols { margin-top: 70px; }
+#s-challenges .cols .pic { height: 280px; }
+
+/* 06b — Manual coordination falls behind the field */
+#s-manual h2 { font-size: 66px; }
+#s-manual .panels { display: grid; grid-template-columns: 1fr 1fr; margin-top: 44px; }
+#s-manual .panel { padding-inline: 50px; }
+#s-manual .panel:first-child { padding-inline-start: 0; }
+#s-manual .panel + .panel { border-inline-start: 1px solid var(--hair); }
+#s-manual .panel h3 { display: flex; align-items: center; gap: 16px; padding-bottom: 22px; border-bottom: 1px solid var(--hair); font: 600 36px var(--display); }
+#s-manual .panel h3 .ic { font-size: 36px; color: var(--mute); }
+#s-manual .live { width: 14px; height: 14px; border-radius: 50%; background: var(--signal); }
+#s-manual.active .live { animation: blink 1.2s ease-in-out infinite; }
+@keyframes blink { 50% { opacity: .25; } }
+#s-manual .ev { display: flex; align-items: center; gap: 22px; height: 74px; border-bottom: 1px solid var(--hair); font: 400 30px var(--text); color: var(--fg-2); opacity: 0; transform: translateY(12px); transition: opacity .4s, transform .5s var(--ease); }
+#s-manual .ev.on { opacity: 1; transform: none; }
+#s-manual .ev .tm { width: 100px; font: 500 28px var(--display); color: var(--mute); }
+#s-manual .ev .ic { font-size: 32px; color: var(--signal); }
+#s-manual .ev .lag { margin-inline-start: auto; font: 600 26px var(--text); color: var(--signal); }
+#s-manual .ev.wait { color: var(--faint); border-bottom-style: dashed; }
+#s-manual .ev.wait .ic { color: var(--faint); }
+#s-manual .need { position: absolute; bottom: 110px; right: 140px; left: 140px; padding-top: 30px; border-top: 1px solid var(--hair); font: 300 36px var(--text); color: var(--fg-2); }
+#s-manual .need b { font-weight: 600; color: var(--fg); }
+
+/* 07 — Coordination */
+#s-coord .panels { display: grid; grid-template-columns: 1fr 1fr; margin-top: 50px; }
+#s-coord .panel { padding-inline: 50px; }
+#s-coord .panel:first-child { padding-inline-start: 0; }
+#s-coord .panel + .panel { border-inline-start: 1px solid var(--hair); }
+#s-coord .panel h3 { font: 600 44px var(--display); }
+#s-coord .panel h3 small { display: block; font: 300 28px var(--text); color: var(--mute); margin-top: 8px; }
+#s-coord svg { width: 100%; height: 560px; margin-top: 20px; overflow: visible; }
+#s-coord .site { fill: var(--signal); transition: fill .6s ease; }
+#s-coord .site.ok { fill: var(--good); }
+#s-coord .ring { fill: none; stroke: var(--signal); stroke-width: 2.5; }
+#s-coord.active .ring { animation: pulse 1.8s ease-out infinite; }
+#s-coord .ring.off { display: none; }
+@keyframes pulse { 0% { r: 12; opacity: .8; } 100% { r: 30; opacity: 0; } }
+#s-coord .depot { fill: var(--fg); }
+#s-coord .rt { fill: none; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+#s-coord .rt.a { stroke: var(--fg); }
+#s-coord .rt.b { stroke: var(--mute); }
+#s-coord .rt.g1 { stroke: var(--good); }
+#s-coord .rt.g2 { stroke: var(--good); opacity: .5; }
+#s-coord .tag { font: 500 24px var(--text); }
+
+/* 08 — Logo pivot: ink → paper */
+#s-logo { display: grid; place-items: center; text-align: center; background: #111110; padding: 0; }
+#s-logo .wipe { position: absolute; inset: 0; z-index: 1; background: var(--bg); clip-path: circle(0% at 50% 40%); }
+#s-logo.active .wipe { animation: wipe 1.6s cubic-bezier(.65, 0, .25, 1) 1.8s forwards; }
+#s-logo.leaving .wipe { clip-path: circle(150% at 50% 40%); }
+@keyframes wipe { to { clip-path: circle(150% at 50% 40%); } }
+#s-logo .logos { position: relative; width: 440px; height: 440px; margin: 0 auto; }
+#s-logo .logos > div, #s-logo .logos svg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+#s-logo .logos > div { position: absolute; inset: 0; }
+.logos .w { z-index: 0; }
+#s-logo .logos .g { z-index: 2; }
+#s-logo .tag { position: relative; z-index: 2; font: 400 42px var(--text); color: var(--fg-2); margin-top: 20px; }
+#s-logo .kw { position: relative; z-index: 2; display: flex; justify-content: center; gap: 44px; margin-top: 36px; font: 500 28px var(--text); color: var(--mute); }
+#s-logo .kw span { display: flex; align-items: center; gap: 12px; }
+#s-logo .kw .ic { font-size: 30px; color: var(--good); }
+
+/* 09 — How it works */
+#s-how .flow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 40px; margin-top: 130px; position: relative; }
+#s-how .track { position: absolute; top: 44px; right: 0; left: 0; height: 2px; background: var(--hair); }
+#s-how .track i { position: absolute; inset: 0; background: var(--good); transform-origin: right; transform: scaleX(0); }
+#s-how.active .track i { animation: grow 4.2s ease-in-out .6s forwards; }
+#s-how.leaving .track i { transform: scaleX(1); }
+@keyframes grow { to { transform: scaleX(1); } }
+#s-how .step { position: relative; display: flex; flex-direction: column; gap: 24px; }
+#s-how .step .dot { width: 90px; height: 90px; display: grid; place-items: center; background: var(--bg); font-size: 58px; color: var(--fg); }
+#s-how .step .k { font: 500 26px var(--display); color: var(--good); margin-top: 20px; }
+#s-how .step .t { font: 600 46px/1.25 var(--display); }
+#s-how .step .s { font: 300 30px/1.55 var(--text); color: var(--mute); }
+#s-how .note { position: absolute; bottom: 110px; right: 140px; left: 140px; padding-top: 30px; border-top: 1px solid var(--hair); font: 300 32px var(--text); color: var(--mute); }
+#s-how .note b { font-weight: 500; color: var(--fg); }
+
+/* 10 — Route logic */
+#s-route .wrap { display: grid; grid-template-columns: 720px 1fr; gap: 80px; height: 100%; align-items: center; }
+#s-route .rules { margin-top: 50px; }
+#s-route .rule { display: flex; align-items: center; gap: 24px; padding: 24px 0; border-top: 1px solid var(--hair); font: 500 34px var(--text); }
+#s-route .rule:last-child { border-bottom: 1px solid var(--hair); }
+#s-route .rule .ic { font-size: 40px; color: var(--mute); }
+#s-route .rule.hot .ic { color: var(--signal); }
+#s-route .map { background: var(--bg-2); padding: 36px 36px 30px; border-radius: var(--r-sm); }
+#route-svg { width: 100%; display: block; overflow: visible; }
+#s-route .road { stroke: var(--road); stroke-width: 20; stroke-linecap: round; }
+#s-route .ghost { fill: none; stroke: var(--mute); stroke-width: 5; stroke-dasharray: 12 12; opacity: 0; transition: opacity .6s, stroke .6s; }
+#s-route .ghost.on { opacity: 1; }
+#s-route .ghost.blocked { stroke: var(--signal); }
+#s-route .zone { fill: url(#hatch); stroke: var(--signal); stroke-width: 2.5; }
+#s-route .path { fill: none; stroke: var(--fg); stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; }
+#s-route .stop { opacity: 0; transition: opacity .4s; }
+#s-route .stop.on { opacity: 1; }
+#s-route .stop circle { fill: var(--road); stroke: var(--fg); stroke-width: 3; transition: fill .4s, stroke .4s; }
+#s-route .stop.done circle { fill: var(--good); stroke: var(--good); }
+#s-route .stop text { font: 600 26px var(--display); fill: var(--fg); text-anchor: middle; dominant-baseline: central; transition: fill .4s; }
+#s-route .stop.done text { fill: #fff; }
+#s-route .stop .hosp { color: var(--signal); transition: color .4s; }
+#s-route .stop.done .hosp { color: #fff; }
+#s-route .lbl { font: 500 24px var(--text); fill: var(--mute); }
+#s-route .zlbl { font: 500 24px var(--text); fill: var(--signal); }
+#s-route .truck { fill: var(--signal); stroke: var(--bg-2); stroke-width: 5; }
+#s-route .load { display: flex; align-items: center; gap: 24px; margin-top: 28px; font: 400 26px var(--text); color: var(--mute); }
+#s-route .load .bar { flex: 1; height: 8px; background: var(--hair); border-radius: var(--r-xs); overflow: hidden; }
+#s-route .load .bar i { display: block; height: 100%; width: 0; background: var(--fg); transition: width .5s ease, background .4s; }
+#s-route .load .v { min-width: 300px; text-align: left; font-weight: 500; color: var(--fg); }
+
+/* Statement slides (11, 13, 14): one line, centered */
+.statement { display: grid; place-items: center; text-align: center; }
+.statement h1 { font-size: 150px; letter-spacing: -2px; }
+.statement h1 { position: relative; z-index: 1; }
+
+/* 11 — Demo: faded dashboard behind the line */
+#s-demo .photo { --shade: radial-gradient(ellipse 55% 40% at center, rgba(241, 238, 231, .9) 0%, rgba(241, 238, 231, .55) 60%, rgba(241, 238, 231, .25) 100%); }
+#s-demo .photo img { filter: none; }
+
+/* 13 — Gaza: text + framed photo */
+#s-adapt { grid-template-columns: 1fr 860px; gap: 100px; justify-items: start; text-align: start; }
+#s-adapt h1 { font-size: 130px; }
+#s-adapt .pic { width: 860px; height: 573px; }
+
+/* 14 — Impact: full-bleed photo */
+/* Source photo is already dark: brighten it, shade only the bottom, and sit the line there */
+#s-impact { place-items: end center; }
+#s-impact .photo { --shade: linear-gradient(0deg, rgba(10, 10, 9, .9) 0%, rgba(10, 10, 9, .45) 40%, rgba(10, 10, 9, 0) 70%); }
+#s-impact .photo img { filter: grayscale(.25) contrast(1.05) brightness(1.25); }
+#s-impact h1 { color: #f1eee7; font-size: 120px; text-shadow: 0 4px 40px rgba(0, 0, 0, .6); }
+
+/* 12 — Born in crisis */
+#s-born .wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 110px; height: 100%; align-items: center; }
+#s-born .conds { display: grid; grid-template-columns: 1fr 1fr; }
+#s-born .cond { display: flex; align-items: center; gap: 22px; padding: 30px 0; border-top: 1px solid var(--hair); font: 500 34px var(--text); }
+#s-born .cond .ic { font-size: 42px; color: var(--mute); }
+#s-born .need { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 50px; }
+#s-born .need > div { background: var(--good-soft); padding: 34px 36px; border-radius: var(--r-sm); display: flex; gap: 24px; align-items: center; }
+#s-born .need .ic { font-size: 52px; color: var(--good); }
+#s-born .need .t { font: 600 38px var(--display); }
+#s-born .need .s { font: 300 26px var(--text); color: var(--mute); margin-top: 4px; }
+#s-born .pic { height: 430px; margin-top: 44px; }
+
+/* 12b — Flexible: same route, different mission */
+#s-flex .wrap { display: grid; grid-template-columns: 720px 1fr; gap: 80px; height: 100%; align-items: center; }
+#s-flex h2 { font-size: 70px; }
+#s-flex .modes { margin-top: 50px; }
+#s-flex .mode { display: flex; align-items: center; gap: 18px; padding: 26px 0; border-top: 1px solid var(--hair); font: 500 34px var(--text); color: var(--faint); transition: color .5s; }
+#s-flex .mode:last-child { border-bottom: 1px solid var(--hair); }
+#s-flex .mode .ic { font-size: 40px; color: var(--faint); transition: color .5s; }
+#s-flex .mode i { font-style: normal; margin-inline: 10px; }
+#s-flex .mode.on { color: var(--fg); }
+#s-flex .mode.on .ic { color: var(--good); }
+#s-flex .map { background: var(--bg-2); padding: 36px; border-radius: var(--r-sm); }
+#flex-svg { width: 100%; display: block; overflow: visible; }
+#s-flex .road { stroke: var(--road); stroke-width: 20; stroke-linecap: round; }
+#s-flex .zone { fill: url(#hatch2); stroke: var(--signal); stroke-width: 2.5; }
+#s-flex .zlbl { font: 500 24px var(--text); fill: var(--signal); }
+#s-flex .path { fill: none; stroke: var(--good); stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; }
+#s-flex .end circle { fill: var(--road); stroke: var(--fg); stroke-width: 3; transition: fill .4s, stroke .4s; }
+#s-flex .end .ic { color: var(--fg); stroke-width: 1.8; transition: color .4s; }
+#s-flex .end.from circle { fill: var(--fg); }
+#s-flex .end.from .ic { color: var(--bg); }
+#s-flex .end.done circle { fill: var(--good); stroke: var(--good); }
+#s-flex .end.done .ic { color: #fff; }
+#s-flex .end .ic.bump { animation: pop .5s var(--ease); }
+#s-flex .dot { fill: var(--good); stroke: var(--bg-2); stroke-width: 5; }
+
+/* 12c/12d — Offline & live tracking: one big line + three-step strip */
+.trio { display: flex; justify-content: center; align-items: center; gap: 44px; margin-top: 90px; font: 500 38px var(--text); color: var(--mute); }
+.trio > div { display: flex; flex-direction: column; align-items: center; gap: 22px; min-width: 260px; }
+.trio > div .ic { font-size: 96px; color: var(--faint); }
+.trio > div.on { color: var(--fg); }
+.trio > div.on .ic { color: var(--good); }
+.trio > i { font-style: normal; font-size: 48px; color: var(--faint); padding-bottom: 70px; }
+#s-live .sub { font: 300 44px var(--text); color: var(--mute); margin-top: 10px; }
+#s-offline h1, #s-live h1 { font-size: 140px; }
+#s-offline.active .spin { animation: spin 1.4s var(--ease) 3.4s 2; }
+@keyframes spin { to { transform: rotate(-360deg); } }
+#s-live .ping { position: relative; display: grid; place-items: center; }
+#s-live .ping .ic { position: relative; }
+#s-live .ping::before { content: ""; position: absolute; width: 96px; height: 96px; border-radius: 50%; background: var(--good-soft); }
+#s-live.active .ping::before { animation: ping 1.8s ease-out 1.8s infinite; }
+@keyframes ping { from { transform: scale(.6); opacity: 1; } to { transform: scale(2); opacity: 0; } }
+
+/* 14b — Humanitarian: same three-column system as 05, in green */
+#s-human h1 { font-size: 88px; }
+#s-human .cols { margin-top: 60px; }
+#s-human .cols .t { display: flex; align-items: center; gap: 16px; }
+#s-human .cols .t .ic { font-size: 44px; color: var(--good); }
+#s-human .pic.shelter img { object-position: center 75%; }
+
+/* 14c — Oversight: done vs remaining, resources follow need */
+#s-oversight .split { display: grid; grid-template-columns: 1fr 720px; gap: 100px; height: 100%; align-items: center; }
+#s-oversight h2 { font-size: 72px; margin-top: 20px; }
+/* Real report screenshot; zooms onto the Gaza governorate row when the map highlights it */
+#s-oversight .shot { margin-top: 40px; aspect-ratio: 1396 / 732; overflow: hidden; background: #fff; border-radius: var(--r-md); box-shadow: 0 30px 70px -20px rgba(20, 20, 19, .35), 0 0 0 1px var(--hair); }
+#s-oversight .zoom { position: relative; width: 100%; height: 100%; transform-origin: 96% 72%; transition: transform 1.8s cubic-bezier(.65, 0, .25, 1); }
+#s-oversight .zoom.in-on { transform: scale(1.9); }
+#s-oversight .zoom img { display: block; width: 100%; height: 100%; }
+#s-oversight .mark { position: absolute; left: 50.8%; top: 65.4%; width: 47.4%; height: 6%; border: 2px solid var(--signal); border-radius: var(--r-xs); background: var(--signal-soft); opacity: 0; transition: opacity .6s ease .9s; }
+#s-oversight .zoom.in-on .mark { opacity: 1; }
+#s-oversight .note { margin-top: 30px; padding-top: 26px; border-top: 1px solid var(--hair); font: 300 32px var(--text); color: var(--fg-2); }
+#s-oversight .note b { font-weight: 600; color: var(--good); }
+#s-oversight .mapbox { height: 860px; }
+#s-oversight .gaza .gov { transition: fill .8s, stroke .8s; }
+#s-oversight .gaza .gov.hot { fill: var(--signal-soft); stroke: var(--signal); }
+
+/* 15 — Where we are */
+#s-done h1 { font-size: 72px; }
+#s-done .row { display: grid; grid-template-columns: 1fr 1100px; gap: 60px; margin-top: 60px; align-items: center; }
+#s-done .part { display: flex; align-items: center; gap: 24px; padding: 34px 0; border-top: 1px solid var(--hair); }
+#s-done .part:last-child { border-bottom: 1px solid var(--hair); }
+#s-done .part .ic { font-size: 56px; color: var(--good); }
+#s-done .part .t { font: 600 40px var(--display); }
+#s-done .devices { position: relative; height: 640px; }
+#s-done .screen { position: absolute; top: 0; right: 0; width: 1000px; padding-top: 34px; background: #fff; border-radius: var(--r-md); overflow: hidden; box-shadow: 0 30px 70px -20px rgba(20, 20, 19, .35), 0 0 0 1px var(--hair); }
+#s-done .screen::before { content: ""; position: absolute; top: 12px; left: 16px; width: 46px; height: 10px; background: radial-gradient(circle, var(--faint) 4px, transparent 5px) 0 0 / 18px 10px repeat-x; }
+#s-done .screen img { display: block; width: 100%; height: auto; }
+#s-done .phone { position: absolute; bottom: 0; left: 0; width: 289px; height: 600px; border: 10px solid #141413; border-radius: 36px; overflow: hidden; background: #141413; box-shadow: 0 30px 70px -15px rgba(20, 20, 19, .5); }
+#s-done .phone img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; border-radius: 26px; }
+
+/* 16 — Next */
+#s-next .pilot { display: flex; align-items: center; gap: 40px; margin-top: 56px; padding: 44px 50px; background: var(--good-soft); border-inline-start: 4px solid var(--good); }
+#s-next .pilot .ic { font-size: 76px; color: var(--good); }
+#s-next .pilot .k { font: 500 26px var(--text); color: var(--good); }
+#s-next .pilot .t { font: 700 54px var(--display); margin-top: 8px; }
+#s-next .pilot .s { font: 300 30px var(--text); color: var(--mute); margin-top: 8px; }
+#s-next .cols { margin-top: 56px; }
+#s-next .cols > div { gap: 18px; }
+#s-next .cols .t { font-size: 38px; }
+#s-next .cols .k { font: 500 26px var(--text); color: var(--mute); }
+#s-next .cols .ico { color: var(--fg); font-size: 60px; }
+#s-next .goal { margin-top: 56px; padding-top: 30px; border-top: 1px solid var(--hair); font: 300 34px var(--text); color: var(--fg-2); }
+#s-next .goal b { font-weight: 600; color: var(--good); }
+
+/* 17 — Quote */
+#s-quote { display: grid; place-items: center; padding: 0 220px; }
+#s-quote p { font: 600 88px/1.5 var(--display); letter-spacing: -.5px; }
+#s-quote p .w { display: inline-block; }
+#s-quote p .hl { color: var(--good); }
+
+/* 18 — Close */
+#s-close .split { display: grid; grid-template-columns: 1fr 720px; gap: 100px; height: 100%; align-items: center; }
+#s-close .mapbox { height: 860px; }
+#s-close .end img, .end .wm-end { width: 280px; height: 280px; object-fit: contain; margin-inline-start: -24px; }
+#s-close .thanks { font: 700 124px/1.35 var(--display); margin-top: 30px; }
+#s-close .who { font: 300 36px var(--text); color: var(--mute); margin-top: 20px; }
+.wm-end { width: 360px; height: 360px; margin: 0 auto; }
+.wm-end svg { width: 100%; height: 100%; }
+
+#s-demo .photo { --shade: radial-gradient(ellipse 80% 60% at center, rgba(241, 238, 231, .97) 0%, rgba(241, 238, 231, .93) 70%, rgba(241, 238, 231, .85) 100%); }
+#s-demo .photo img { filter: blur(2px) saturate(.7); }
+#s-impact .photo { --shade: linear-gradient(0deg, rgba(10, 10, 9, .96) 0%, rgba(10, 10, 9, .8) 45%, rgba(10, 10, 9, .45) 100%); }
+#s-impact .photo img { filter: grayscale(.6) brightness(.8); }
+.mark { left: 51.3% !important; top: 41.9% !important; width: 46.1% !important; height: 3% !important; }
+.zoom { transform-origin: 75% 43% !important; }
+.zoom.in-on { transform: scale(1.7); }
+</style>
+</head>
+<body>
+<div id="stage">
+
+<!-- ===================== 01 · المقدمة ===================== -->
+<section class="slide" id="s-intro" data-hook="intro" data-section="الأزمة">
+  <div class="split">
+    <div>
+      <div class="label in" style="--d:.2s">قطاع غزة</div>
+      <div class="stats">
+        <div class="stat in" style="--d:.5s">
+          <div class="v num" data-count="365" data-dur="1800" data-delay="600">0</div>
+          <div class="u">كيلومتر مربع فقط</div>
+        </div>
+        <div class="stat in" style="--d:1.9s">
+          <div class="v m num" data-count="2000000" data-prefix="+" data-dur="2000" data-delay="2000">0</div>
+          <div class="u">نسمة</div>
+        </div>
+      </div>
+      <p class="lead in" style="--d:4.4s">ويصل الماء إلى كثيرين عبر الشاحنات: <span class="sig">من يستلم؟ ومتى؟ وأين؟</span></p>
+    </div>
+    <div class="mapbox" data-map="points"></div>
+  </div>
+</section>
+
+<!-- ===================== 02 · التعريف ===================== -->
+<section class="slide" id="s-me">
+  <div class="photo" data-photo="presenter"></div>
+  <div class="over">
+    <div class="univ in" style="--d:.4s">
+      <img src="assets/AUG.png" alt="جامعة الأزهر — غزة" />
+    </div>
+    <div class="lower">
+      <div class="bar in" style="--d:.6s"></div>
+      <div class="name in" style="--d:.8s" data-cfg="presenter.name"></div>
+      <div class="role in" style="--d:1.1s" data-cfg="presenter.role"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 03 · الحاجة ===================== -->
+<section class="slide" id="s-need" data-section="الأزمة">
+  <h1 class="in" style="--d:.3s">الماء حاجة يومية،<br><span class="mute">ولا تحتمل الانتظار</span></h1>
+  <div class="cols c3">
+    <div class="in" style="--d:1.1s">
+      <svg class="ic ico"><use href="#i-tent"/></svg>
+      <div class="t">المخيمات والإيواء</div>
+      <div class="s">تعتمد على الشاحنات لتأمين ماء الشرب والاستخدام</div>
+    </div>
+    <div class="in" style="--d:1.7s">
+      <svg class="ic ico"><use href="#i-hospital"/></svg>
+      <div class="t">المستشفيات</div>
+      <div class="s">لا تحتمل انقطاع الإمداد ولو ساعات</div>
+    </div>
+    <div class="in" style="--d:2.3s">
+      <svg class="ic ico"><use href="#i-droplets"/></svg>
+      <div class="t">محطات محدودة</div>
+      <div class="s">لكل محطة سعة وعدد شاحنات، ولا مجال للهدر</div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 06 · التحديات ===================== -->
+<section class="slide" id="s-challenges" data-section="التحديات">
+  <h1 class="in" style="--d:.3s">ثلاثة تحديات في الميدان</h1>
+  <div class="cols c3">
+    <div class="in" style="--d:1s">
+      <div class="pic"><img src="assets/fuel.png" alt="" /></div>
+      <div class="n num">01</div>
+      <div class="t">نقص حاد في الوقود</div>
+      <div class="s">كل لتر محسوب</div>
+    </div>
+    <div class="in" style="--d:1.6s">
+      <div class="pic"><img src="assets/road.jpg" alt="" /></div>
+      <div class="n num">02</div>
+      <div class="t">طرق مدمرة وأنقاض</div>
+      <div class="s">مواقع كثيرة يصعب الوصول إليها</div>
+    </div>
+    <div class="in" style="--d:2.2s">
+      <div class="pic"><img src="assets/trips.png" alt="" /></div>
+      <div class="n num sig">03</div>
+      <div class="t">غياب التنسيق</div>
+      <div class="s">عدة جهات تضخ لنفس الحي، وأحياء بلا ماء</div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 06b · التنسيق اليدوي لا يكفي ===================== -->
+<section class="slide" id="s-manual" data-hook="manual" data-section="التحديات">
+  <h2 class="in" style="--d:.2s">الميدان يتغيّر كل ساعة، <span class="mute">والتنسيق اليدوي يتأخر</span></h2>
+  <div class="panels">
+    <div class="panel field in" style="--d:.4s">
+      <h3><span class="live"></span>الميدان</h3>
+      <div class="ev"><span class="tm num">08:12</span><svg class="ic"><use href="#i-construction"/></svg>إغلاق شارع بالركام</div>
+      <div class="ev"><span class="tm num">08:47</span><svg class="ic"><use href="#i-shield-alert"/></svg>منطقة خطر جديدة</div>
+      <div class="ev"><span class="tm num">09:20</span><svg class="ic"><use href="#i-map-pin"/></svg>نقطة حرجة قرب مركز إيواء</div>
+      <div class="ev"><span class="tm num">09:55</span><svg class="ic"><use href="#i-truck"/></svg>شاحنة معطّلة</div>
+      <div class="ev"><span class="tm num">10:30</span><svg class="ic"><use href="#i-ban"/></svg>خزان فارغ</div>
+      <div class="ev"><span class="tm num">11:05</span><svg class="ic"><use href="#i-fuel"/></svg>نفاد الوقود</div>
+    </div>
+    <div class="panel hand in" style="--d:.6s">
+      <h3><svg class="ic"><use href="#i-clock"/></svg>التنسيق اليدوي</h3>
+      <div class="ev"><span class="tm num">09:00</span>إغلاق شارع بالركام<span class="lag">متأخر <span class="num">48</span> د</span></div>
+      <div class="ev"><span class="tm num">10:05</span>منطقة خطر جديدة<span class="lag">متأخر <span class="num">78</span> د</span></div>
+      <div class="ev"><span class="tm num">11:10</span>نقطة حرجة قرب مركز إيواء<span class="lag">متأخر <span class="num">110</span> د</span></div>
+      <div class="ev"><span class="tm num">12:30</span>شاحنة معطّلة<span class="lag">متأخر <span class="num">155</span> د</span></div>
+      <div class="ev wait"><span class="tm">—</span><svg class="ic"><use href="#i-clock"/></svg>لم يصل بعد</div>
+      <div class="ev wait"><span class="tm">—</span><svg class="ic"><use href="#i-clock"/></svg>لم يصل بعد</div>
+    </div>
+  </div>
+  <div class="need fade" style="--d:7s">نحتاج نظامًا يدعم القرار بسرعة، <b>وبناءً على بيانات محدّثة</b></div>
+</section>
+
+<!-- ===================== 07 · بدون تنسيق / مع نقاء ===================== -->
+<section class="slide" id="s-coord" data-hook="coord" data-section="التحديات">
+  <div class="panels">
+    <div class="panel in" style="--d:.3s">
+      <h3>اليوم<small>شاحنتان إلى النقطة نفسها، وأحياء بلا استجابة</small></h3>
+      <svg viewBox="0 0 760 480" id="coord-now"></svg>
+    </div>
+    <div class="panel in" style="--d:.6s">
+      <h3 class="good">مع ووتر سينك<small>خطة واحدة تغطي كل النقاط</small></h3>
+      <svg viewBox="0 0 760 480" id="coord-naqaa"></svg>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 08 · نقاء ===================== -->
+<section class="slide light" id="s-logo">
+  <div class="wipe"></div>
+  <div>
+    <div class="logos">
+      <div class="w pop" style="--d:.3s"><svg viewBox="0 0 440 440" role="img" aria-label="WaterSync">
+        <g fill="none" stroke="#f1eee7" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" transform="translate(150 70) scale(6.25)"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z" stroke-width="1.1"/></g>
+        <text x="220" y="330" text-anchor="middle" font-family="Alexandria, sans-serif" font-weight="700" font-size="64" fill="#f1eee7">WaterSync</text>
+        <text x="220" y="385" text-anchor="middle" font-family="Alexandria, sans-serif" font-weight="400" font-size="40" fill="#f1eee7">ووتر سينك</text>
+      </svg></div>
+      <div class="g fade" style="--d:2.2s"><svg viewBox="0 0 440 440" role="img" aria-label="WaterSync">
+        <g fill="none" stroke="#0369a1" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" transform="translate(150 70) scale(6.25)"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z" stroke-width="1.1"/></g>
+        <text x="220" y="330" text-anchor="middle" font-family="Alexandria, sans-serif" font-weight="700" font-size="64" fill="#0369a1">WaterSync</text>
+        <text x="220" y="385" text-anchor="middle" font-family="Alexandria, sans-serif" font-weight="400" font-size="40" fill="#0369a1">ووتر سينك</text>
+      </svg></div>
+    </div>
+    <div class="tag in" style="--d:3s">منظومة ذكية لدعم القرار وإدارة توزيع المياه في الأزمات</div>
+    <div class="kw">
+      <span class="in" style="--d:3.5s"><svg class="ic"><use href="#i-map"/></svg>تحليل مكاني</span>
+      <span class="in" style="--d:3.8s"><svg class="ic"><use href="#i-route"/></svg>تحسين المسارات</span>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 09 · كيف يعمل ===================== -->
+<section class="slide light" id="s-how" data-section="كيف يعمل">
+  <h1 class="in" style="--d:.2s">من بيانات الميدان<br>إلى هاتف السائق</h1>
+  <div class="flow">
+    <div class="track"><i></i></div>
+    <div class="step in" style="--d:.6s">
+      <div class="dot"><svg class="ic"><use href="#i-map-pin"/></svg></div>
+      <div class="k num">01</div>
+      <div class="t">بيانات الميدان</div>
+      <div class="s">نقاط التوزيع، المحطات، الشوارع المغلقة، مناطق الخطر</div>
+    </div>
+    <div class="step in" style="--d:1.7s">
+      <div class="dot"><svg class="ic"><use href="#i-truck"/></svg></div>
+      <div class="k num">02</div>
+      <div class="t">موارد كل جهة</div>
+      <div class="s">محطاتها وشاحناتها وسعة كل شاحنة</div>
+    </div>
+    <div class="step in" style="--d:2.8s">
+      <div class="dot"><svg class="ic"><use href="#i-cpu"/></svg></div>
+      <div class="k num">03</div>
+      <div class="t">خطة موحدة</div>
+      <div class="s">لا ازدواج في النقاط، ولا حيّ بلا استجابة</div>
+    </div>
+    <div class="step in" style="--d:3.9s">
+      <div class="dot"><svg class="ic"><use href="#i-smartphone"/></svg></div>
+      <div class="k num">04</div>
+      <div class="t">هاتف السائق</div>
+      <div class="s">ينفّذ المسار ويؤكد التسليم من الميدان</div>
+    </div>
+  </div>
+  <div class="note fade" style="--d:5.2s">أداة <b>لدعم القرار البشري</b> وتسريعه، لا بديل عنه ولا عن التقييم الميداني</div>
+</section>
+
+<!-- ===================== 10 · منطق المسار ===================== -->
+<section class="slide light" id="s-route" data-hook="route" data-section="كيف يعمل">
+  <div class="wrap">
+    <div>
+      <h2 class="in" style="--d:.2s;font-size:70px">أقصر طريق <span class="good">آمن</span>،<br>لا أقصر طريق فقط</h2>
+      <div class="rules">
+        <div class="rule hot in" style="--d:1s"><svg class="ic"><use href="#i-hospital"/></svg>المستشفيات أولًا</div>
+        <div class="rule hot in" style="--d:1.3s"><svg class="ic"><use href="#i-shield-alert"/></svg>تجنّب المناطق الخطرة</div>
+        <div class="rule in" style="--d:1.6s"><svg class="ic"><use href="#i-gauge"/></svg>سعة الشاحنة وكمية الطلب</div>
+        <div class="rule in" style="--d:1.9s"><svg class="ic"><use href="#i-route"/></svg>شبكة الشوارع الفعلية</div>
+      </div>
+    </div>
+    <div class="map in" style="--d:.5s">
+      <svg viewBox="0 0 1200 620" id="route-svg"></svg>
+      <div class="load">
+        <span>المياه في الشاحنة</span>
+        <div class="bar"><i id="load-bar" style="width:100%"></i></div>
+        <span class="v" id="load-v">100%</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 11 · العرض العملي ===================== -->
+<section class="slide light statement" id="s-demo">
+  <div class="photo" data-photo="demo"></div>
+  <h1 class="in" style="--d:.3s">هكذا يعمل ووتر سينك</h1>
+</section>
+
+<!-- ===================== 12 · وُلد من داخل الأزمة ===================== -->
+<section class="slide light" id="s-born" data-section="ما يميز ووتر سينك">
+  <div class="wrap">
+    <div>
+      <h1 class="in" style="--d:.3s">وُلد من داخل الأزمة،<br><span class="mute">لا من خارجها</span></h1>
+      <div class="pic in" style="--d:.6s"><img src="assets/street.jpg" alt="" /></div>
+    </div>
+    <div>
+      <div class="conds">
+        <div class="cond in" style="--d:1s"><svg class="ic"><use href="#i-construction"/></svg>طرق مدمرة</div>
+        <div class="cond in" style="--d:1.2s"><svg class="ic"><use href="#i-shield-alert"/></svg>مناطق خطر متغيرة</div>
+        <div class="cond in" style="--d:1.4s"><svg class="ic"><use href="#i-wifi-off"/></svg>اتصال متقطع</div>
+        <div class="cond in" style="--d:1.6s"><svg class="ic"><use href="#i-fuel"/></svg>موارد محدودة</div>
+      </div>
+      <div class="need">
+        <div class="in" style="--d:2.6s"><svg class="ic"><use href="#i-monitor"/></svg><div><div class="t">متصفح</div><div class="s">لمركز التحكم</div></div></div>
+        <div class="in" style="--d:2.9s"><svg class="ic"><use href="#i-smartphone"/></svg><div><div class="t">هاتف عادي</div><div class="s">للسائق</div></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 12b · نظام مرن ===================== -->
+<section class="slide light" id="s-flex" data-hook="flex" data-section="ما يميز ووتر سينك">
+  <div class="wrap">
+    <div>
+      <h2 class="in" style="--d:.2s">المنطق نفسه،<br><span class="mute">لمهمة مختلفة</span></h2>
+      <div class="modes">
+        <div class="mode in" style="--d:.8s"><svg class="ic"><use href="#i-droplets"/></svg>شاحنة مياه<i>←</i><svg class="ic"><use href="#i-tent"/></svg>مخيم نزوح</div>
+        <div class="mode in" style="--d:1s"><svg class="ic"><use href="#i-package"/></svg>شحنة مساعدات<i>←</i><svg class="ic"><use href="#i-building-2"/></svg>مركز إيواء</div>
+        <div class="mode in" style="--d:1.2s"><svg class="ic"><use href="#i-trash-2"/></svg>شاحنة نفايات<i>←</i><svg class="ic"><use href="#i-map-pin"/></svg>موقع حرج</div>
+      </div>
+      </div>
+    </div>
+    <div class="map in" style="--d:.5s"><svg viewBox="0 0 1200 620" id="flex-svg"></svg></div>
+  </div>
+</section>
+
+<!-- ===================== 12c · يعمل دون إنترنت ===================== -->
+<section class="slide light statement" id="s-offline" data-section="ما يميز ووتر سينك">
+  <div>
+    <h1 class="in" style="--d:.3s">يعمل <span class="good">دون إنترنت</span></h1>
+    <div class="trio">
+      <div class="in" style="--d:1s"><svg class="ic"><use href="#i-wifi-off"/></svg>انقطاع</div>
+      <i class="in" style="--d:1.4s">←</i>
+      <div class="in" style="--d:1.8s"><svg class="ic"><use href="#i-smartphone"/></svg>محفوظ</div>
+      <i class="in" style="--d:2.2s">←</i>
+      <div class="in on" style="--d:2.6s"><svg class="ic spin"><use href="#i-refresh-cw"/></svg>مزامنة تلقائية</div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 12d · تتبع لحظي ===================== -->
+<section class="slide light statement" id="s-live" data-section="ما يميز ووتر سينك">
+  <div>
+    <h1 class="in" style="--d:.3s"><span class="good">تتبع</span> لحظي</h1>
+    <p class="sub in" style="--d:.7s">حيث يتوفر GPS</p>
+    <div class="trio">
+      <div class="in on" style="--d:1.2s"><span class="ping"><svg class="ic"><use href="#i-navigation"/></svg></span>الشاحنة</div>
+      <i class="in" style="--d:1.6s">←</i>
+      <div class="in" style="--d:2s"><svg class="ic"><use href="#i-route"/></svg>المسار</div>
+      <i class="in" style="--d:2.4s">←</i>
+      <div class="in" style="--d:2.8s"><svg class="ic"><use href="#i-circle-check"/></svg>القرار</div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 13 · قابل للتكيف ===================== -->
+<section class="slide light statement" id="s-adapt">
+  <h1 class="in" style="--d:.3s">غزة<br>نقطة البداية</h1>
+  <div class="pic in" style="--d:.6s"><img src="assets/gaza.jpg" alt="" /></div>
+</section>
+
+<!-- ===================== 14 · الأثر ===================== -->
+<section class="slide light statement" id="s-impact">
+  <div class="photo" data-photo="impact"></div>
+  <h1 class="in" style="--d:.3s">كل كيلومتر نوفّره يصنع فرقًا</h1>
+</section>
+
+<!-- ===================== 14b · البعد الإنساني ===================== -->
+<section class="slide light" id="s-human" data-section="الأثر المتوقع">
+  <h1 class="in" style="--d:.3s">على المستوى الإنساني،<br><span class="mute">الأولوية لمن يحتاج أكثر</span></h1>
+  <div class="cols c3">
+    <div class="in" style="--d:1.1s">
+      <div class="pic"><img src="assets/map-zoom.png" alt="" /></div>
+      <div class="t"><svg class="ic"><use href="#i-hospital"/></svg>المستشفيات أولًا</div>
+      <div class="s">تتصدر كل خطة تزويد</div>
+    </div>
+    <div class="in" style="--d:1.9s">
+      <div class="pic"><img src="assets/trips.png" alt="" /></div>
+      <div class="t"><svg class="ic"><use href="#i-tent"/></svg>المخيمات والإيواء</div>
+      <div class="s">دائمًا ضمن حسابات التخطيط</div>
+    </div>
+    <div class="in" style="--d:2.7s">
+      <div class="pic"><img src="assets/driver1.png" alt="" /></div>
+      <div class="t"><svg class="ic"><use href="#i-shield-alert"/></svg>سلامة السائقين</div>
+      <div class="s">تعرّض أقل للمناطق الخطرة</div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 14c · صورة أوضح للجهات المشرفة ===================== -->
+<section class="slide light" id="s-oversight" data-hook="oversight" data-section="الأثر المتوقع">
+  <div class="split">
+    <div>
+      <div class="label in" style="--d:.2s">للجهات المشرفة والمانحة</div>
+      <h2 class="in" style="--d:.4s">ما أُنجز، <span class="mute">وما تبقى</span></h2>
+      <div class="shot in" style="--d:.8s">
+        <div class="zoom"><img src="assets/reports.png" alt="تقرير الملخص العام" /><i class="mark"></i></div>
+      </div>
+      <div class="note fade" style="--d:7.4s">المياه تتجه إلى <b>حيث الاحتياج الفعلي</b></div>
+    </div>
+    <div class="mapbox" data-map="points"></div>
+  </div>
+  <div class="src fade" style="--d:1.4s">بيانات محاكاة تشغيلية</div>
+</section>
+
+<!-- ===================== 15 · ما حققناه ===================== -->
+<section class="slide light" id="s-done" data-section="أين وصلنا">
+  <h1 class="in" style="--d:.3s">نموذج عامل، <span class="mute">جاهز للتجربة الميدانية</span></h1>
+  <div class="row">
+    <div class="parts">
+      <div class="part in" style="--d:1s"><svg class="ic"><use href="#i-monitor"/></svg><div class="t">لوحة تحكم</div></div>
+      <div class="part in" style="--d:1.3s"><svg class="ic"><use href="#i-smartphone"/></svg><div class="t">تطبيق للسائقين</div></div>
+      <div class="part in" style="--d:1.6s"><svg class="ic"><use href="#i-cpu"/></svg><div class="t">محرك التوزيع</div></div>
+    </div>
+    <div class="devices">
+      <div class="screen in" style="--d:.6s"><img src="assets/dashboard.png" alt="لوحة التحكم" /></div>
+      <div class="phone in" style="--d:1.1s"><img src="assets/driver1.png" alt="تطبيق السائق" /></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 16 · الخطوات القادمة ===================== -->
+<section class="slide light" id="s-next" data-section="الخطوات القادمة">
+  <h1 class="in" style="--d:.3s">الخطوة التالية: الميدان</h1>
+  <div class="pilot in" style="--d:.8s">
+    <svg class="ic"><use href="#i-map-pin"/></svg>
+    <div>
+      <div class="k">تجربة ميدانية</div>
+      <div class="t">مع مصلحة المياه أو مؤسسة إغاثية</div>
+      <div class="s">لقياس ما يوفّره النظام من وقود ووقت بالأرقام</div>
+    </div>
+  </div>
+  <div class="cols c3">
+    <div class="in" style="--d:1.6s"><svg class="ic ico"><use href="#i-map"/></svg><div class="k">جغرافيًا</div><div class="t">جميع محافظات القطاع</div></div>
+    <div class="in" style="--d:2s"><svg class="ic ico"><use href="#i-radio"/></svg><div class="k">تقنيًا</div><div class="t">تتبع لحظي وربط المسار بالوقود</div></div>
+    <div class="in" style="--d:2.4s"><svg class="ic ico"><use href="#i-layers"/></svg><div class="k">قطاعيًا</div><div class="t">إدارة النفايات والمساعدات</div></div>
+  </div>
+  <div class="goal fade" style="--d:3.4s">الهدف: نواة لـ<b>غرفة عمليات موحدة</b> لأي منطقة تواجه أزمة</div>
+</section>
+
+<!-- ===================== 17 · الخلاصة ===================== -->
+<section class="slide" id="s-quote" data-hook="quote">
+  <p id="quote">في الأزمات، لا تكمن المشكلة دائمًا في نقص الموارد، بل في <span class="hl">طريقة استخدامها</span></p>
+</section>
+
+<!-- ===================== 18 · الختام ===================== -->
+<section class="slide light" id="s-close" data-hook="close">
+  <div class="split">
+    <div class="end">
+      <div class="pop wm-end" style="--d:6.2s"><svg viewBox="0 0 440 440" role="img" aria-label="WaterSync">
+        <g fill="none" stroke="#0369a1" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" transform="translate(150 70) scale(6.25)"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z" stroke-width="1.1"/></g>
+        <text x="220" y="330" text-anchor="middle" font-family="Alexandria, sans-serif" font-weight="700" font-size="64" fill="#0369a1">WaterSync</text>
+        <text x="220" y="385" text-anchor="middle" font-family="Alexandria, sans-serif" font-weight="400" font-size="40" fill="#0369a1">ووتر سينك</text>
+      </svg></div>
+      <div class="thanks in" style="--d:6.8s">شكرًا لكم</div>
+      <div class="who in" style="--d:7.2s" data-cfg="presenter.name"></div>
+    </div>
+    <div class="mapbox" data-map="points stations"></div>
+  </div>
+</section>
+
+</div>
+<div id="hint">مسافة / ← التالي · → السابق · R إعادة الشريحة · F ملء الشاشة · H إخفاء</div>
+
+<script>
+(() => {
+  const D = window.DECK_DATA, CFG = window.CONFIG;
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+
+  /* ---------- Icon sprite (Lucide, extracted from lucide-react) ---------- */
+  const sprite = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  sprite.setAttribute('style', 'display:none');
+  sprite.innerHTML = Object.entries(window.ICONS)
+    .map(([n, body]) => `<symbol id="i-${n}" viewBox="0 0 24 24">${body}</symbol>`).join('');
+  document.body.prepend(sprite);
+  const icon = n => `<svg class="ic"><use href="#i-${n}"/></svg>`;
+
+  /* ---------- Stage scaling ---------- */
+  const stage = $('#stage');
+  const fit = () => {
+    const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+    stage.style.transform = `translate(-50%, -50%) scale(${s})`;
+  };
+  addEventListener('resize', fit); fit();
+
+  /* ---------- Chrome, config text, sources ---------- */
+  $$('.slide[data-section]').forEach(s => s.insertAdjacentHTML('afterbegin',
+    `<div class="chrome"><span class="sec">${s.dataset.section}</span><span class="mark">WaterSync</span></div>`));
+  const get = (o, p) => p.split('.').reduce((a, k) => a && a[k], o);
+  $$('[data-cfg]').forEach(el => el.textContent = get(CFG, el.dataset.cfg) || '');
+  $$('[data-source]').forEach(el => {
+    const t = CFG.sources[el.dataset.source];
+    t ? el.textContent = 'المصدر: ' + t : el.remove();
+  });
+
+  /* ---------- Photos with visible placeholder ---------- */
+  $$('[data-photo]').forEach(box => {
+    const src = CFG.photos[box.dataset.photo];
+    box.dataset.label = 'presentation/' + src;
+    const img = new Image();
+    img.onerror = () => box.classList.add('missing');
+    img.src = src;
+    box.prepend(img);
+  });
+
+  /* ---------- Gaza maps ---------- */
+  $$('[data-map]').forEach(box => {
+    const opts = box.dataset.map.split(' ');
+    const [w, h] = D.viewBox;
+    let s = `<svg class="gaza" viewBox="-20 -20 ${w + 40} ${h + 40}" preserveAspectRatio="xMidYMid meet">`;
+    s += D.paths.map(d => `<path class="gov draw" pathLength="1" style="--t:2.6s" d="${d}"/>`).join('');
+    if (opts.includes('stations')) s += D.stations.map(([x, y]) => `<rect class="stn" x="${x - 10}" y="${y - 10}" width="20" height="20"/>`).join('');
+    if (opts.includes('points')) s += D.points.map(([x, y, crit]) => `<circle class="pt" cx="${x}" cy="${y}" r="${crit ? 11 : 8}"/>`).join('');
+    box.innerHTML = s + '</svg>';
+  });
+
+  /* ---------- Animation helpers (cancelled on slide change) ---------- */
+  let epoch = 0;
+  const later = (ms, fn) => { const e = epoch; setTimeout(() => e === epoch && fn(), ms); };
+  const easeOut = p => 1 - Math.pow(1 - p, 3);
+  const tween = (ms, fn, delay = 0, ease = easeOut) => later(delay, () => {
+    const e = epoch, t0 = performance.now();
+    const step = now => {
+      if (e !== epoch) return;
+      const p = Math.min(1, (now - t0) / ms);
+      fn(ease(p));
+      if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+  const fmt = n => Math.round(n).toLocaleString('en-US');
+  const counter = (el, from, to, ms, delay, prefix = '', suffix = '') => {
+    el.textContent = prefix + fmt(from) + suffix;
+    tween(ms, p => el.textContent = prefix + fmt(from + (to - from) * p) + suffix, delay);
+  };
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const popPoints = (slide, delay, span) => {
+    const pts = $$('.pt', slide), stn = $$('.stn', slide);
+    pts.forEach(p => p.classList.remove('on', 'ok'));
+    stn.forEach(p => p.classList.remove('on'));
+    shuffle(pts.slice()).forEach((p, i) => later(delay + i * span / pts.length, () => p.classList.add('on')));
+    stn.forEach((p, i) => later(delay + span * .5 + i * 60, () => p.classList.add('on')));
+  };
+
+  /* ---------- Per-slide hooks ---------- */
+  const hooks = {
+    intro(s) { popPoints(s, 3400, 1400); },
+
+    trucks() {
+      const grid = $('#truck-grid');
+      if (!grid.children.length) grid.innerHTML = Array.from({ length: 261 }, () => icon('truck')).join('');
+      const all = [...grid.children];
+      all.forEach(t => t.classList.remove('dead'));
+      const count = $('#truck-count');
+      count.textContent = '261';
+      const dead = shuffle(all.slice()).slice(0, 261 - 48);
+      const start = 1800, span = 2800;
+      dead.forEach((t, i) => later(start + i * span / dead.length, () => t.classList.add('dead')));
+      counter(count, 261, 48, span, start);
+    },
+
+    dumps(s) {
+      const svg = $('.gaza', s);
+      if (!$('.lf', svg)) {
+        // Juhr al-Deek and Al-Fukhari, projected from lon/lat onto the deck map
+        const landfills = [[668, 478, 'جحر الديك'], [324, 1030, 'الفخاري']];
+        const cross = (x, y, d) =>
+          `<path class="x draw" pathLength="1" style="--d:${d}s;--t:.45s" d="M${x - 38},${y - 38}L${x + 38},${y + 38}"/>` +
+          `<path class="x draw" pathLength="1" style="--d:${d + .3}s;--t:.45s" d="M${x + 38},${y - 38}L${x - 38},${y + 38}"/>`;
+        svg.insertAdjacentHTML('beforeend',
+          D.stations.map(([x, y]) => `<g class="tmp"><circle class="halo" cx="${x}" cy="${y}" r="70"/><circle class="core" cx="${x}" cy="${y}" r="12"/></g>`).join('') +
+          landfills.map(([x, y, n]) => `<g class="lf fade" style="--d:1.2s"><rect x="${x - 22}" y="${y - 22}" width="44" height="44"/><text x="${x}" y="${y + 80}">${n}</text>${cross(x, y, 2.9)}</g>`).join(''));
+      }
+      const tmp = $$('.tmp', svg);
+      tmp.forEach(t => t.classList.remove('on'));
+      shuffle(tmp.slice()).forEach((t, i) => later(4400 + i * 170, () => t.classList.add('on')));
+    },
+
+    manual() {
+      const field = $$('#s-manual .field .ev'), hand = $$('#s-manual .hand .ev');
+      [...field, ...hand].forEach(e => e.classList.remove('on'));
+      // Field events speed up; the manual log receives them later and later
+      const ft = [700, 1500, 2200, 2800, 3300, 3700];
+      const ht = [2000, 3400, 4600, 5500, 6000, 6300];
+      field.forEach((e, i) => later(ft[i], () => e.classList.add('on')));
+      hand.forEach((e, i) => later(ht[i], () => e.classList.add('on')));
+    },
+
+    flex() {
+      const svg = $('#flex-svg');
+      const xs = [120, 240, 360, 480, 600, 720, 840, 960, 1080], ys = [80, 190, 300, 410, 520];
+      const d = 'M120,520L120,190L360,190L360,80L840,80L840,300L1080,300';
+      const end = (id, cls, x, y) => `<g class="end ${cls}" id="${id}"><circle cx="${x}" cy="${y}" r="46"/>` +
+        `<svg class="ic" x="${x - 26}" y="${y - 26}" width="52" height="52" viewBox="0 0 24 24" style="width:52px;height:52px"><use href="#i-droplets"/></svg></g>`;
+      svg.innerHTML =
+        `<defs><pattern id="hatch2" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="14" height="14" fill="var(--signal-soft)"/><line x1="0" y1="0" x2="0" y2="14" stroke="var(--signal)" stroke-width="2" opacity=".45"/></pattern></defs>` +
+        xs.map(x => `<line class="road" x1="${x}" y1="80" x2="${x}" y2="520"/>`).join('') +
+        ys.map(y => `<line class="road" x1="120" y1="${y}" x2="1080" y2="${y}"/>`).join('') +
+        `<circle class="zone" cx="600" cy="300" r="130"/><text class="zlbl" x="600" y="345" text-anchor="middle">منطقة خطر</text>` +
+        `<path class="path" id="fpath" d="${d}"/>` +
+        end('flex-a', 'from', 120, 520) + end('flex-b', '', 1080, 300) +
+        `<circle class="dot" id="fdot" r="16" cx="120" cy="520" style="opacity:0"/>`;
+
+      const modes = [['droplets', 'tent'], ['package', 'building-2'], ['trash-2', 'map-pin']];
+      const rows = $$('#s-flex .mode'), a = $('#flex-a'), b = $('#flex-b');
+      const path = $('#fpath'), dot = $('#fdot'), L = path.getTotalLength();
+      const setIcon = (g, n) => {
+        const ic = $('.ic', g);
+        $('use', ic).setAttribute('href', '#i-' + n);
+        ic.classList.remove('bump'); void ic.getBBox(); ic.classList.add('bump');
+      };
+      path.style.strokeDasharray = L; path.style.strokeDashoffset = L;
+      rows.forEach(r => r.classList.remove('on'));
+      $('use', $('.ic', b)).setAttribute('href', '#i-tent');
+
+      // Same route three times; only the cargo and the destination change
+      const inOut = p => p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+      modes.forEach(([from, to], i) => {
+        const t0 = 1400 + i * 3400;
+        later(t0, () => {
+          rows.forEach((r, k) => r.classList.toggle('on', k === i));
+          b.classList.remove('done');
+          setIcon(a, from); setIcon(b, to);
+          path.style.strokeDashoffset = L;
+          dot.style.opacity = 1;
+        });
+        tween(2300, p => {
+          path.style.strokeDashoffset = L * (1 - p);
+          const pt = path.getPointAtLength(L * p);
+          dot.setAttribute('cx', pt.x); dot.setAttribute('cy', pt.y);
+        }, t0 + 300, inOut);
+        later(t0 + 2600, () => b.classList.add('done'));
+      });
+      later(1400 + 3 * 3400, () => rows.forEach(r => r.classList.add('on')));
+    },
+
+    oversight(s) {
+      const names = ['رفح', 'خان يونس', 'الوسطى', 'شمال غزة', 'غزة']; // D.paths order
+      const ratio = [.73, .62, .56, .52, .70]; // نسبة الإنجاز لكل محافظة من تقرير الملخص العام
+      const hot = 2; // دير البلح: أكبر كمية متبقية في التقرير
+      const pts = $$('.pt', s), govs = $$('.gov', s);
+      if (!s._gov) {
+        const polys = D.paths.map(p => p.replace(/Z/g, '').split(/[ML]/).filter(Boolean).map(q => q.split(',').map(Number)));
+        const inside = (x, y, poly) => {
+          let c = false;
+          for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+            const [a, b] = poly[i], [e, f] = poly[j];
+            if ((b > y) !== (f > y) && x < (e - a) * (y - b) / (f - b) + a) c = !c;
+          }
+          return c;
+        };
+        const centroid = poly => poly.reduce(([sx, sy], [x, y]) => [sx + x / poly.length, sy + y / poly.length], [0, 0]);
+        const cs = polys.map(centroid);
+        s._gov = D.points.map(([x, y]) => {
+          const k = polys.findIndex(p => inside(x, y, p));
+          return k >= 0 ? k : cs.reduce((m, [cx, cy], i) => Math.hypot(cx - x, cy - y) < Math.hypot(cs[m][0] - x, cs[m][1] - y) ? i : m, 0);
+        });
+        // Critical sites get cleared first
+        s._done = new Set();
+        names.forEach((_, g) => {
+          const ids = D.points.map((_, i) => i).filter(i => s._gov[i] === g).sort((i, j) => D.points[j][2] - D.points[i][2]);
+          ids.slice(0, Math.round(ids.length * ratio[g])).forEach(i => s._done.add(i));
+        });
+      }
+      const zoom = $('.zoom', s);
+      pts.forEach(p => p.classList.remove('on', 'ok'));
+      govs.forEach(p => p.classList.remove('hot'));
+      zoom.classList.remove('in-on');
+
+      shuffle(pts.slice()).forEach((p, i) => later(500 + i * 1200 / pts.length, () => p.classList.add('on')));
+      const order = shuffle([...s._done]);
+      order.forEach((i, k) => later(2200 + k * 3800 / order.length, () => pts[i].classList.add('ok')));
+      later(6400, () => { govs[hot].classList.add('hot'); zoom.classList.add('in-on'); });
+    },
+
+    coord() {
+      const sites = [[120, 90], [300, 110], [460, 120], [640, 90], [110, 390], [300, 380], [470, 390], [660, 380], [380, 240]];
+      const depots = [[180, 240], [580, 240]];
+      const site = ([x, y], i) => `<circle class="ring" cx="${x}" cy="${y}" r="12" style="animation-delay:${(i % 4) * .4}s"/><circle class="site" data-i="${i}" cx="${x}" cy="${y}" r="13"/>`;
+      const dep = depots.map(([x, y]) => `<rect class="depot" x="${x - 16}" y="${y - 16}" width="32" height="32"/>`).join('');
+      const rt = (d, cls, delay, t = 1.6) => `<path class="rt ${cls} draw" pathLength="1" d="${d}" style="--d:${delay}s;--t:${t}s"/>`;
+
+      // Today: two trucks converge on the same site, a whole side stays unserved
+      $('#coord-now').innerHTML =
+        rt('M180,240 L380,240 L300,110', 'a', 1.3) +
+        rt('M580,240 L380,240 L460,120', 'b', 1.6) +
+        sites.map(site).join('') + dep +
+        `<g class="fade" style="--d:3.4s"><rect x="330" y="268" width="100" height="44" fill="none" stroke="var(--signal)" stroke-width="2"/><text class="tag" x="380" y="291" fill="var(--signal)" text-anchor="middle" dominant-baseline="central">تكرار</text></g>`;
+
+      // With Naqaa: one plan, every site covered once
+      $('#coord-naqaa').innerHTML =
+        rt('M180,240 L120,90 L300,110 L380,240 L300,380 L110,390', 'g1', 1.8, 2.4) +
+        rt('M580,240 L460,120 L640,90 L660,380 L470,390', 'g2', 2.1, 2.4) +
+        sites.map(site).join('') + dep;
+
+      const serve = (svg, ids, at) => ids.forEach((i, k) => later(at(k), () => {
+        $(`.site[data-i="${i}"]`, svg).classList.add('ok');
+        $$('.ring', svg)[i].classList.add('off');
+      }));
+      serve($('#coord-now'), [1, 2, 8], () => 3000);
+      serve($('#coord-naqaa'), [0, 1, 2, 3, 4, 5, 6, 7, 8], k => 2600 + k * 280);
+    },
+
+    route() {
+      const svg = $('#route-svg');
+      const xs = [120, 240, 360, 480, 600, 720, 840, 960, 1080], ys = [80, 190, 300, 410, 520];
+      const route = [[120, 520], [120, 190], [360, 190], [360, 80], [840, 80], [840, 190], [960, 190], [960, 410], [960, 520], [1080, 520]];
+      const d = 'M' + route.map(p => p.join(',')).join('L');
+      const stops = [
+        { at: [360, 190], load: 65, hospital: true },
+        { at: [840, 190], load: 30, label: '2' },
+        { at: [960, 410], load: 0, label: '3' },
+      ];
+      svg.innerHTML =
+        `<defs><pattern id="hatch" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="14" height="14" fill="var(--signal-soft)"/><line x1="0" y1="0" x2="0" y2="14" stroke="var(--signal)" stroke-width="2" opacity=".45"/></pattern></defs>` +
+        xs.map(x => `<line class="road" x1="${x}" y1="80" x2="${x}" y2="520"/>`).join('') +
+        ys.map(y => `<line class="road" x1="120" y1="${y}" x2="1080" y2="${y}"/>`).join('') +
+        `<circle class="zone" cx="600" cy="300" r="130"/>` +
+        `<text class="zlbl" x="600" y="345" text-anchor="middle">منطقة خطر</text>` +
+        `<path class="ghost" id="ghost" d="M360,190 L840,190"/>` +
+        `<path class="path" id="rpath" d="${d}"/>` +
+        `<rect x="98" y="498" width="44" height="44" fill="var(--station)"/><text class="lbl" x="120" y="590" text-anchor="middle">المحطة</text>` +
+        `<rect x="1058" y="498" width="44" height="44" fill="var(--station)"/><text class="lbl" x="1080" y="590" text-anchor="middle">العودة</text>` +
+        stops.map((s, i) => `<g class="stop" data-i="${i}"><circle cx="${s.at[0]}" cy="${s.at[1]}" r="30"/>` +
+          (s.hospital
+            ? `<svg class="ic hosp" x="${s.at[0] - 17}" y="${s.at[1] - 17}" width="34" height="34" viewBox="0 0 24 24" style="width:34px;height:34px;stroke-width:2"><use href="#i-hospital"/></svg>`
+            : `<text x="${s.at[0]}" y="${s.at[1]}">${s.label}</text>`) + `</g>`).join('') +
+        `<circle class="truck" id="rtruck" r="16" cx="120" cy="520" style="opacity:0"/>`;
+
+      const path = $('#rpath'), truck = $('#rtruck'), ghost = $('#ghost');
+      const bar = $('#load-bar'), v = $('#load-v');
+      const L = path.getTotalLength();
+      path.style.strokeDasharray = L; path.style.strokeDashoffset = L;
+      bar.style.width = '100%'; bar.style.background = ''; v.textContent = '100%';
+
+      // 1) the naive straight line appears, 2) it crosses the zone and turns red
+      later(1000, () => $$('.stop', svg).forEach(g => g.classList.add('on')));
+      later(1400, () => ghost.classList.add('on'));
+      later(2600, () => ghost.classList.add('blocked'));
+
+      // 3) the truck drives the safe route, loading at each stop
+      const marks = [570, 1270, 1610, 1840].map(x => x / 1840);
+      const fired = new Set();
+      later(3400, () => truck.style.opacity = 1);
+      tween(6500, p => {
+        path.style.strokeDashoffset = L * (1 - p);
+        const pt = path.getPointAtLength(L * p);
+        truck.setAttribute('cx', pt.x); truck.setAttribute('cy', pt.y);
+        marks.forEach((t, i) => {
+          if (p < t || fired.has(i)) return;
+          fired.add(i);
+          if (i < 3) {
+            $(`.stop[data-i="${i}"]`, svg).classList.add('done');
+            bar.style.width = stops[i].load + '%';
+            const full = stops[i].load === 0;
+            v.textContent = full ? 'فارغة — عودة للمحطة' : stops[i].load + '%';
+            if (full) bar.style.background = 'var(--signal)';
+          } else {
+            bar.style.width = '100%'; bar.style.background = '';
+            v.textContent = 'تعبئة جديدة';
+          }
+        });
+      }, 3400, p => p);
+    },
+
+    quote() {
+      const p = $('#quote');
+      if (!p.dataset.split) {
+        p.dataset.split = 1;
+        const wrap = node => node.nodeType === 3
+          ? node.textContent.split(/(\s+)/).map(w => /\S/.test(w) ? `<span class="w">${w}</span>` : w).join('')
+          : `<span class="hl">${[...node.childNodes].map(wrap).join('')}</span>`;
+        p.innerHTML = [...p.childNodes].map(wrap).join('');
+      }
+      $$('.w', p).forEach((w, i) => {
+        w.className = 'w ' + (w.closest('.hl') ? 'in' : 'fade');
+        w.style.setProperty('--d', (0.4 + i * 0.22) + 's');
+      });
+    },
+
+    close(s) {
+      const pts = $$('.pt', s), stn = $$('.stn', s);
+      pts.forEach(p => { p.classList.remove('ok'); p.classList.add('on'); });
+      stn.forEach(p => p.classList.add('on'));
+      // south → north, every site turns green
+      const order = pts.slice().sort((a, b) => b.getAttribute('cy') - a.getAttribute('cy'));
+      order.forEach((p, i) => later(1600 + i * 3800 / order.length, () => p.classList.add('ok')));
+    },
+  };
+
+  /* ---------- Navigation ---------- */
+  const slides = $$('.slide');
+  let cur = -1;
+  const go = (i, force) => {
+    i = Math.max(0, Math.min(slides.length - 1, i));
+    if (i === cur && !force) return;
+    epoch++;
+    const prev = slides[cur], s = slides[i];
+    slides.forEach(x => x.classList.remove('active', 'leaving'));
+    if (prev && prev !== s) {
+      prev.classList.add('leaving');
+      setTimeout(() => prev.classList.remove('leaving'), 800);
+    }
+    void s.offsetWidth; // restart CSS animations
+    $$('[data-count]', s).forEach(el => counter(el, 0, +el.dataset.count, +el.dataset.dur || 1600, +el.dataset.delay || 0, el.dataset.prefix || ''));
+    if (s.dataset.hook) hooks[s.dataset.hook](s);
+    s.classList.add('active');
+    cur = i;
+    history.replaceState(null, '', '#' + (i + 1));
+  };
+
+  addEventListener('keydown', e => {
+    const k = e.key;
+    if ([' ', 'ArrowLeft', 'PageDown', 'Enter'].includes(k)) { e.preventDefault(); go(cur + 1); }
+    else if (['ArrowRight', 'PageUp', 'Backspace'].includes(k)) { e.preventDefault(); go(cur - 1); }
+    else if (k === 'Home') go(0);
+    else if (k === 'End') go(slides.length - 1);
+    else if (k === 'r' || k === 'R') go(cur, true);
+    else if (k === 'h' || k === 'H') $('#hint').classList.toggle('hide');
+    else if (k === 'f' || k === 'F') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  });
+  addEventListener('click', () => go(cur + 1));
+
+  // Hide the cursor while idle
+  let idle;
+  addEventListener('mousemove', () => {
+    document.body.classList.remove('idle');
+    clearTimeout(idle); idle = setTimeout(() => document.body.classList.add('idle'), 1500);
+  });
+
+  setTimeout(() => $('#hint').classList.add('hide'), 4000);
+  const start = parseInt(location.hash.slice(1), 10);
+  go(Number.isFinite(start) ? start - 1 : 0);
+})();
+</script>
+</body>
+</html>

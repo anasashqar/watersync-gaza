@@ -15,8 +15,8 @@ export function BufferZoneLayer() {
       style={{
         color: color,         // yellow border
         fillColor: color,     // yellow fill
-        weight: 3,            // border width
-        fillOpacity: 0.25,    // semi-transparent fill to indicate danger
+        weight: 2,            // border width
+        fillOpacity: 0.1,    // semi-transparent fill to indicate danger
         dashArray: '5, 5',    // dashed border for danger zone style
       }}
       onEachFeature={(_, layer: any) => {
@@ -30,14 +30,14 @@ export function BufferZoneLayer() {
         // Interactivity
         layer.on('mouseover', (e: any) => {
           e.target.setStyle({
-            fillOpacity: 0.4,
-            weight: 4,
+            fillOpacity: 0.2,
+            weight: 3,
           })
         })
         layer.on('mouseout', (e: any) => {
           e.target.setStyle({
-            fillOpacity: 0.25,
-            weight: 3,
+            fillOpacity: 0.1,
+            weight: 2,
           })
         })
       }}

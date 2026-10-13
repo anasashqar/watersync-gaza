@@ -141,7 +141,7 @@ export const useMapStore = create<MapState>((set, get) => ({
   showLabels: false,
   setShowLabels: (show) => set({ showLabels: show }),
 
-  layerOpacity: { baseMap: 0.55, gov: 1, neigh: 1, streets: 1, bufferZone: 1 },
+  layerOpacity: { baseMap: 0.4, gov: 1, neigh: 1, streets: 1, bufferZone: 1 },
   routeWeight: 3,
   setRouteWeight: (routeWeight) => set({ routeWeight }),
   setLayerOpacity: (layerKey, opacity) =>
