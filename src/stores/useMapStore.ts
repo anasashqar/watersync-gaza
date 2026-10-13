@@ -59,6 +59,14 @@ interface MapState {
   baseMapSource: 'online' | 'offline'
   setBaseMapSource: (source: 'online' | 'offline') => void
 
+  /** Opacity 0–1 for the base map and base GIS layers */
+  layerOpacity: Record<string, number>
+  setLayerOpacity: (layerKey: string, opacity: number) => void
+
+  /** Route line width in px (Layers panel) */
+  routeWeight: number
+  setRouteWeight: (w: number) => void
+
   layerColors: Record<string, string>
   setLayerColor: (layerKey: string, color: string) => void
 }
@@ -133,14 +141,20 @@ export const useMapStore = create<MapState>((set, get) => ({
   showLabels: false,
   setShowLabels: (show) => set({ showLabels: show }),
 
+  layerOpacity: { baseMap: 0.55, gov: 1, neigh: 1, streets: 1, bufferZone: 1 },
+  routeWeight: 3,
+  setRouteWeight: (routeWeight) => set({ routeWeight }),
+  setLayerOpacity: (layerKey, opacity) =>
+    set((s) => ({ layerOpacity: { ...s.layerOpacity, [layerKey]: opacity } })),
+
   layerColors: {
-    gov: '#6b21a8',     // Purple
-    neigh: '#0ea5e9',   // Blue
+    gov: '#334155',     // Slate — dashed frame
+    neigh: '#64748b',   // Slate — quiet outlines
     bufferZone: '#eab308', // Yellow/Amber
     streets: '#334155', // Slate
-    stations: '#7e22ce',// Purple Custom
+    stations: '#0369A1',// Water blue
     points: '#e11d48',  // Rose
-    routes: '#16a34a',  // Green
+    routes: '#1D4ED8',  // Blue
     exclusionZones: '#fbbf24', // Amber
   },
   setLayerColor: (layerKey, color) =>

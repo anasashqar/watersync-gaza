@@ -14,8 +14,12 @@ import { useUIStore } from '@/stores/useUIStore'
 import { useCallback } from 'react'
 import type L from 'leaflet'
 
+/** Marker size grows with the demand (area ∝ liters), clamped for legibility */
+const markerSize = (liters: number) => Math.round(Math.min(28, Math.max(20, 18 + Math.sqrt((liters || 0) / 1000) * 1.2)))
+
 export function PointsLayer() {
   const points = useDataStore((s) => s.points)
+  const showLabels = useMapStore((s) => s.showLabels)
   const reservePoint = useDataStore((s) => s.reservePoint)
   const releasePoint = useDataStore((s) => s.releasePoint)
   const visible = useMapStore((s) => s.layerVisibility.points)
@@ -70,7 +74,7 @@ export function PointsLayer() {
   /** Handle reservation attempt with conflict detection */
   const handleReserve = (pointId: string) => {
     if (!institutionId) {
-      addNotification('يجب تحديد المؤسسة أولاً (بدّل الدور إلى منسق مؤسسة)', 'warning')
+      addNotification('حدد المؤسسة أولاً', 'warning')
       return
     }
 
@@ -78,11 +82,11 @@ export function PointsLayer() {
 
     if (result.success) {
       const myNGO = getNGOInfo(institutionId)
-      addNotification(`تم حجز النقطة بنجاح لـ ${myNGO?.name || institutionId}`, 'success')
+      addNotification(`تم حجز النقطة لـ ${myNGO?.name || institutionId}`, 'success')
     } else {
       // Conflict! Suggest alternative, or display the reason
       if (result.reason) {
-        addNotification(`⚠️ ${result.reason}`, 'error')
+        addNotification(`${result.reason}`, 'error')
       }
       
       const blockedNGO = getNGOInfo(result.heldBy ?? null)
@@ -97,14 +101,14 @@ export function PointsLayer() {
 
         if (alternative) {
           addNotification(
-            `⚠️ عذراً، ${blockedNGO?.name || 'مؤسسة أخرى'} حجزت هذه النقطة. اقتراح بديل: "${alternative.name}" — انقر للانتقال`,
+            `النقطة محجوزة لـ ${blockedNGO?.name || 'جهة أخرى'}. البديل المقترح: "${alternative.name}"`,
             'warning'
           )
           // Fly to the alternative point
           flyTo?.(alternative.lat, alternative.lng)
         } else {
           addNotification(
-            `⚠️ ${blockedNGO?.name || 'مؤسسة أخرى'} حجزت هذه النقطة. لا توجد نقاط بديلة متاحة حالياً.`,
+            `النقطة محجوزة لـ ${blockedNGO?.name || 'جهة أخرى'}. لا توجد نقاط بديلة`,
             'error'
           )
         }
@@ -115,7 +119,7 @@ export function PointsLayer() {
   /** Handle release */
   const handleRelease = (pointId: string) => {
     releasePoint(pointId)
-    addNotification('تم تحرير النقطة — أصبحت متاحة للجميع', 'info')
+    addNotification('تم إلغاء الحجز — النقطة متاحة للجميع', 'info')
   }
 
   // NGO view: hide points reserved by other institutions
@@ -148,23 +152,23 @@ export function PointsLayer() {
             {/* Main point marker */}
             <Marker
               position={[point.lat, point.lng]}
-              icon={createIcon(shape, statusColor, 14)}
+              icon={createIcon(shape, statusColor, markerSize(point.demand))}
               draggable={editorMode}
               eventHandlers={editorMode ? {
                 dragend: (e) => handleDragEnd(point.id, e),
               } : undefined}
             >
-              <Tooltip direction="top" offset={[0, -8]}>
+              {showLabels && (<Tooltip direction="top" offset={[0, -8]}>
                 {point.name}
-                {isReserved && ` ${reservationInfo?.icon || '🔒'}`}
-              </Tooltip>
+                {isReserved && ' (محجوز)'}
+              </Tooltip>)}
               <Popup maxWidth={320}>
                 <div style={{ direction: 'rtl', fontFamily: 'var(--font-sans)', minWidth: 220 }}>
                   {/* Header */}
                   <div style={{ fontWeight: 700, fontSize: '0.95rem', marginBottom: 6 }}>
                     <span style={{
                       background: statusColor, color: '#fff',
-                      padding: '2px 8px', borderRadius: 4,
+                      padding: '2px 8px', borderRadius: 'var(--radius-sm)',
                       fontSize: '0.75rem', marginLeft: 6,
                     }}>
                       {TYPE_LABELS[point.type] || point.type}
@@ -174,12 +178,12 @@ export function PointsLayer() {
 
                   {/* Location */}
                   <div style={{ fontSize: '0.75rem', color: '#8BA4BC', marginBottom: 4 }}>
-                    ⌖ {point.governorate || 'غير محدد'} - {point.neighborhood || 'غير محدد'}
+                    {point.governorate || 'غير محدد'} - {point.neighborhood || 'غير محدد'}
                   </div>
 
                   {/* Demand & Population */}
                   <div style={{ fontSize: '0.8rem' }}>
-                    <span style={{ color: '#38bdf8' }}>●</span> الحصة: {point.demand.toLocaleString()} لتر
+                    <span style={{ color: '#38bdf8' }}>●</span> الكمية: {point.demand.toLocaleString()} لتر
                   </div>
                   {point.population > 0 && (
                     <div style={{ fontSize: '0.8rem' }}>
@@ -200,7 +204,7 @@ export function PointsLayer() {
 
                   {/* ── Reservation Status Block ── */}
                   <div style={{
-                    marginTop: 8, padding: '8px 10px', borderRadius: 8,
+                    marginTop: 8, padding: '8px 10px', borderRadius: 'var(--radius-sm)',
                     background: isReserved
                       ? `${ngoInfo?.color || '#F59E0B'}12`
                       : 'rgba(107, 114, 128, 0.08)',
@@ -213,7 +217,7 @@ export function PointsLayer() {
                       fontSize: '0.78rem', fontWeight: 600,
                       color: reservationInfo?.color || '#6B7280',
                     }}>
-                      <span>{reservationInfo?.icon || '○'}</span>
+                      <span style={{ width: 8, height: 8, borderRadius: '50%', background: reservationInfo?.color || '#6B7280' }} />
                       <span>{reservationInfo?.name || 'متاح'}</span>
                       {ngoInfo && (
                         <span style={{
@@ -231,27 +235,27 @@ export function PointsLayer() {
                         <button
                           onClick={() => handleReserve(point.id)}
                           style={{
-                            flex: 1, padding: '6px 10px', borderRadius: 6,
+                            flex: 1, padding: '6px 10px', borderRadius: 'var(--radius-sm)',
                             background: '#10B981', color: '#fff', border: 'none',
                             fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer',
                             fontFamily: 'inherit',
                           }}
                         >
-                          🔒 حجز لمؤسستي
+                          حجز
                         </button>
                       )}
                       {isReserved && canRelease && (
                         <button
                           onClick={() => handleRelease(point.id)}
                           style={{
-                            flex: 1, padding: '6px 10px', borderRadius: 6,
+                            flex: 1, padding: '6px 10px', borderRadius: 'var(--radius-sm)',
                             background: 'rgba(239, 68, 68, 0.1)', color: '#ef4444',
                             border: '1px solid rgba(239, 68, 68, 0.3)',
                             fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer',
                             fontFamily: 'inherit',
                           }}
                         >
-                          🔓 تحرير
+                          إلغاء الحجز
                         </button>
                       )}
                     </div>

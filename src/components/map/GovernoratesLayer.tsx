@@ -12,7 +12,7 @@ const GOVERNORATE_NAMES: Record<number, string> = {
 export function GovernoratesLayer() {
   const visible = useMapStore((s) => s.layerVisibility.gov)
   const features = useMapStore((s) => s.govFeatures)
-  const color = useMapStore((s) => s.layerColors.gov) || '#6b21a8'
+  const color = useMapStore((s) => s.layerColors.gov) || '#334155'
   const showLabels = useMapStore((s) => s.showLabels)
 
   if (!visible || !features || features.length === 0) return null
@@ -24,21 +24,23 @@ export function GovernoratesLayer() {
       style={{
         color: color,
         fillColor: color,
-        weight: 3.5,
-        fillOpacity: 0.08,
+        weight: 1.8,
+        opacity: 0.8,
+        dashArray: '6 4',
+        fillOpacity: 0,
       }}
       onEachFeature={(feature, layer: any) => {
         // Interactivity
         layer.on('mouseover', (e: any) => {
           e.target.setStyle({
-            fillOpacity: 0.25,
-            weight: 5.0,
+            fillOpacity: 0.06,
+            weight: 2.6,
           })
         })
         layer.on('mouseout', (e: any) => {
           e.target.setStyle({
-            fillOpacity: 0.08,
-            weight: 3.5,
+            fillOpacity: 0,
+            weight: 1.8,
           })
         })
 

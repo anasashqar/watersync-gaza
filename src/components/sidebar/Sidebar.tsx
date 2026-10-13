@@ -1,121 +1,139 @@
 /**
- * WaterSync — Sidebar (Exact clone of original layout.css sidebar)
- * شريط جانبي: شريط تنقل عمودي + محتوى اللوحة
+ * WaterSync — Workspace sidebar
+ * لوحة المحتوى (على الحافة) + شريط الأقسام بينها وبين الخريطة
+ * المؤشرات أعلى اللوحة مرة واحدة؛ كل قسم له مدخل واحد في الشريط
  */
+import { useState } from 'react'
 import { useUIStore } from '@/stores/useUIStore'
 import { useAuthStore } from '@/stores/useAuthStore'
-import { SupplyDemandPanel } from './SupplyDemandPanel'
+import { useDataStore } from '@/stores/useDataStore'
+import { useOps } from '@/lib/useOps'
+import { OpsSummary, InterventionQueue, QUEUE_TITLES, type QueueFilter } from '@/components/ui/OpsStrip'
+import { StationsPanel } from './StationsPanel'
+import { PointsPanel } from './PointsPanel'
 import { TripsPanel } from './TripsPanel'
 import { ConstraintsPanel } from './ConstraintsPanel'
+import { LayerEditorPanel } from '@/components/editor'
 import type { SidebarPanel } from '@/types'
 
-import { MapPin, Truck, Settings } from 'lucide-react'
+import { Factory, MapPin, Route, TriangleAlert, Layers, PencilRuler, PanelRightClose, PanelRightOpen, X } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 
-const NAV_ITEMS: { key: SidebarPanel; icon: React.ReactNode; label: string; roles?: string[] }[] = [
-  { key: 'supply', icon: <MapPin size={22} />, label: 'المواقع', roles: ['admin', 'ngo'] },
-  { key: 'trips', icon: <Truck size={22} />, label: 'الرحلات' },
-  { key: 'constraints', icon: <Settings size={22} />, label: 'القيود', roles: ['admin', 'ngo'] },
+interface Section {
+  key: SidebarPanel
+  icon: LucideIcon
+  label: string
+  title: string
+  roles?: string[]
+}
+
+const SECTIONS: Section[] = [
+  { key: 'supply', icon: Factory, label: 'المحطات', title: 'المحطات', roles: ['admin', 'ngo'] },
+  { key: 'demand', icon: MapPin, label: 'النقاط', title: 'نقاط التوزيع', roles: ['admin', 'ngo'] },
+  { key: 'trips', icon: Route, label: 'المسارات', title: 'مسارات التوزيع' },
+  { key: 'constraints', icon: TriangleAlert, label: 'مناطق الخطر', title: 'مناطق الخطر', roles: ['admin', 'ngo'] },
+  { key: 'layers', icon: Layers, label: 'الطبقات', title: 'طبقات الخريطة', roles: ['admin', 'ngo'] },
+  { key: 'editor', icon: PencilRuler, label: 'المحرر', title: 'المحرر', roles: ['admin'] },
 ]
+
+const OPS_SECTIONS: SidebarPanel[] = ['supply', 'demand', 'trips']
 
 export function Sidebar() {
   const activePanel = useUIStore((s) => s.activePanel)
   const setActivePanel = useUIStore((s) => s.setActivePanel)
   const sidebarOpen = useUIStore((s) => s.sidebarOpen)
+  const toggleSidebar = useUIStore((s) => s.toggleSidebar)
   const role = useAuthStore((s) => s.role)
+  const institutionId = useAuthStore((s) => s.institutionId)
 
-  if (!sidebarOpen) return null
+  const stations = useDataStore((s) => s.stations)
+  const trips = useDataStore((s) => s.trips)
+  const zones = useDataStore((s) => s.exclusionZones)
+  const ops = useOps()
+  const [queue, setQueue] = useState<QueueFilter | null>(null)
 
-  // Filter tabs by role — driver only sees 'trips'
-  const visibleItems = NAV_ITEMS.filter(item => !item.roles || item.roles.includes(role))
+  const canSeeOps = role === 'admin' || role === 'ngo'
+  const visible = SECTIONS.filter((s) => !s.roles || s.roles.includes(role))
+  const active = visible.find((s) => s.key === activePanel) ?? visible[0]
+
+  const counts: Partial<Record<SidebarPanel, number>> = {
+    supply: role === 'ngo' ? stations.filter((st) => st.institutions.some((i) => i.id === institutionId)).length : stations.length,
+    demand: ops.sites.length,
+    trips: trips.length,
+    constraints: zones.length,
+  }
+
+  const setEditTarget = useUIStore((s) => s.setEditTarget)
+  const onSelect = (key: SidebarPanel) => {
+    setQueue(null)
+    if (key === 'editor') setEditTarget(null)
+    setActivePanel(key)
+  }
 
   return (
-    <aside style={{
-      width: 400, flexShrink: 0,
-      background: 'var(--bg-card)',
-      backdropFilter: 'blur(16px)',
-      WebkitBackdropFilter: 'blur(16px)',
-      borderRight: '1px solid var(--glass-border)',
-      display: 'flex', flexDirection: 'row', overflow: 'hidden',
-      boxShadow: 'var(--shadow-md)',
-    }}>
-      {/* ===== Vertical Rail Navigation (Always Dark Navy) ===== */}
-      <nav style={{
-        width: 80, flexShrink: 0,
-        background: 'linear-gradient(180deg, #0f172a 0%, #003366 100%)',
-        color: '#ffffff',
-        backdropFilter: 'blur(20px)',
-        borderLeft: '1px solid rgba(255,255,255,0.05)',
-        display: 'flex', flexDirection: 'column', alignItems: 'center',
-        padding: '20px 0', gap: 12,
-        overflowY: 'auto', scrollbarWidth: 'none',
-      }}>
-        {visibleItems.map((item) => {
-          const isActive = activePanel === item.key
-          return (
-            <button
-              key={item.key}
-              onClick={() => setActivePanel(item.key)}
-              style={{
-                display: 'flex', flexDirection: 'column',
-                alignItems: 'center', justifyContent: 'center',
-                width: 64, height: 60, padding: 8,
-                borderRadius: 14, border: isActive ? '1px solid rgba(56,189,248,0.4)' : 'none',
-                background: isActive
-                  ? 'linear-gradient(135deg, rgba(56,189,248,0.15) 0%, rgba(56,189,248,0.05) 100%)'
-                  : 'transparent',
-                color: isActive ? 'var(--accent)' : 'rgba(255,255,255,0.6)',
-                cursor: 'pointer',
-                transition: 'all 0.3s cubic-bezier(0.4,0,0.2,1)',
-                position: 'relative',
-                boxShadow: isActive ? '0 0 20px rgba(56,189,248,0.15)' : 'none',
-              }}
-              onMouseEnter={(e) => {
-                if (!isActive) {
-                  e.currentTarget.style.background = 'rgba(255,255,255,0.1)'
-                  e.currentTarget.style.color = '#ffffff'
-                  e.currentTarget.style.transform = 'translateY(-2px)'
-                }
-              }}
-              onMouseLeave={(e) => {
-                if (!isActive) {
-                  e.currentTarget.style.background = 'transparent'
-                  e.currentTarget.style.color = 'rgba(255,255,255,0.6)'
-                  e.currentTarget.style.transform = ''
-                }
-              }}
-            >
-              {/* Active indicator bar (RTL: left side) */}
-              {isActive && (
-                <div style={{
-                  position: 'absolute', left: 4, top: '50%', transform: 'translateY(-50%)',
-                  height: 24, width: 4, borderRadius: 4,
-                  background: 'var(--accent)', boxShadow: '0 0 10px var(--accent)',
-                }} />
-              )}
-              <span style={{
-                marginBottom: 4,
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                filter: isActive ? 'drop-shadow(0 0 8px rgba(56,189,248,0.5))' : 'drop-shadow(0 2px 4px rgba(0,0,0,0.1))',
-                transform: isActive ? 'scale(1.1)' : 'scale(1)',
-                transition: 'filter 0.3s, transform 0.3s',
-              }}>{item.icon}</span>
-              <span style={{
-                fontSize: '0.6rem', fontWeight: 700, whiteSpace: 'nowrap',
-              }}>{item.label}</span>
-            </button>
-          )
-        })}
-      </nav>
+    <aside className="shell-side">
+      {sidebarOpen && (
+        <section className="shell-panel" aria-label={queue ? QUEUE_TITLES[queue] : active.title}>
+          <header className="shell-panel-head">
+            {queue ? (
+              <>
+                <h2 className="shell-panel-title">{QUEUE_TITLES[queue]}</h2>
+                <span className="shell-panel-hint">الأولوية للأطول انتظارًا</span>
+                <button className="shell-panel-close" onClick={() => setQueue(null)} aria-label={`العودة إلى ${active.title}`}>
+                  <X size={15} />
+                </button>
+              </>
+            ) : (
+              <>
+                <h2 className="shell-panel-title">{active.title}</h2>
+                {counts[active.key] !== undefined && <span className="shell-panel-count">{counts[active.key]}</span>}
+              </>
+            )}
+          </header>
 
-      {/* ===== Content Panel ===== */}
-      <div style={{
-        flex: 1, overflowY: 'auto', padding: 16,
-        background: 'var(--bg-card)', height: '100%',
-      }}>
-        {activePanel === 'supply' && <SupplyDemandPanel />}
-        {activePanel === 'trips' && <TripsPanel />}
-        {activePanel === 'constraints' && <ConstraintsPanel />}
-      </div>
+          <div className="shell-panel-body">
+            {/* Indicators scroll with the content, only where operations are managed */}
+            {canSeeOps && (queue || OPS_SECTIONS.includes(active.key)) && (
+              <OpsSummary ops={ops} showUnassigned={role === 'admin'} queue={queue} onQueue={setQueue} />
+            )}
+            {queue ? <InterventionQueue ops={ops} filter={queue} /> : (
+              <>
+                {active.key === 'supply' && <StationsPanel />}
+                {active.key === 'demand' && <PointsPanel />}
+                {active.key === 'trips' && <TripsPanel />}
+                {active.key === 'constraints' && <ConstraintsPanel section="zones" />}
+                {active.key === 'layers' && <ConstraintsPanel section="layers" />}
+                {active.key === 'editor' && <LayerEditorPanel />}
+              </>
+            )}
+          </div>
+        </section>
+      )}
+
+      <nav className="shell-rail" aria-label="الأقسام">
+        <div className="shell-rail-top">
+          <button
+            className="shell-rail-btn"
+            onClick={toggleSidebar}
+            aria-label={sidebarOpen ? 'طي اللوحة' : 'فتح اللوحة'}
+            title={sidebarOpen ? 'طي اللوحة' : 'فتح اللوحة'}
+          >
+            {sidebarOpen ? <PanelRightClose size={17} strokeWidth={1.8} /> : <PanelRightOpen size={17} strokeWidth={1.8} />}
+          </button>
+        </div>
+        {visible.map(({ key, icon: Icon, label }) => (
+          <button
+            key={key}
+            className="shell-rail-btn"
+            aria-current={sidebarOpen && !queue && key === active.key ? 'true' : undefined}
+            onClick={() => onSelect(key)}
+          >
+            <Icon size={20} strokeWidth={1.8} />
+            <span style={{ textAlign: 'center' }}>{label}</span>
+          </button>
+        ))}
+
+      </nav>
     </aside>
   )
 }

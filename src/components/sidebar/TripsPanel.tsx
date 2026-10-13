@@ -1,7 +1,7 @@
 /**
- * WaterSync — Trips Panel
- * For admin/NGO: shows calculated trips with simulation
- * For driver: shows field tasks with delivery confirmation + GPS timestamping
+ * WaterSync — Collection Routes Panel
+ * For admin/NGO: shows calculated routes with simulation
+ * For driver: shows field tasks with collection confirmation + GPS timestamping
  */
 import React, { useState, useEffect, useMemo, useCallback } from 'react'
 import { useDataStore } from '@/stores/useDataStore'
@@ -9,18 +9,20 @@ import { useAuthStore } from '@/stores/useAuthStore'
 import { useMapStore } from '@/stores/useMapStore'
 import { useUIStore } from '@/stores/useUIStore'
 import { useSimulationStore } from '@/stores/useSimulationStore'
-import { RESERVATION_STATUS } from '@/lib/constants/colors'
+import { RESERVATION_STATUS, COLORS } from '@/lib/constants/colors'
+import { SimulationControls } from '@/components/ui'
 import type { Point, DeliveryRecord } from '@/types'
 import {
   Truck,
-  PlayCircle,
+  Play,
+  Square,
   Navigation,
   Trash2,
   ChevronDown,
   ChevronRight,
   Route,
   CheckCircle2,
-  Droplets,
+  Scale,
   Wifi,
   WifiOff,
   User,
@@ -29,6 +31,7 @@ import {
   ArrowRight,
   Package,
   FileCheck,
+  RefreshCw,
 } from 'lucide-react'
 
 /* ═══════ GPS Helper ═══════ */
@@ -65,7 +68,7 @@ function SectionHeader({ title, icon: Icon, onClear, actionText }: { title: stri
           background: 'transparent', border: 'none',
           color: 'var(--danger, #ef4444)', fontSize: '0.75rem', fontWeight: 600,
           cursor: 'pointer', padding: 0,
-        }} title="مسح النتائج">
+        }} title="مسح">
           <Trash2 size={12} /> {actionText}
         </button>
       )}
@@ -74,12 +77,36 @@ function SectionHeader({ title, icon: Icon, onClear, actionText }: { title: stri
 }
 
 /* ═══════════════════════════════════════
-   Admin / NGO — Trip Row (unchanged)
+   Shared — Simulate toggle (icon only)
+   ═══════════════════════════════════════ */
+function SimulateToggle({ tripId, color, onSimulate }: { tripId: string; color: string; onSimulate: (id: string) => void }) {
+  const active = useSimulationStore((s) => s.activeTripId === tripId)
+  return (
+    <button
+      className="sim-btn sim-toggle"
+      aria-pressed={active}
+      style={active ? { background: color, borderColor: color, color: '#fff' } : undefined}
+      onClick={(e) => {
+        e.stopPropagation()
+        if (active) useSimulationStore.getState().stopSimulation()
+        else onSimulate(tripId)
+      }}
+      title={active ? 'إنهاء المحاكاة' : 'محاكاة'}
+      aria-label={active ? 'إنهاء المحاكاة' : 'محاكاة'}
+    >
+      {active ? <Square size={11} fill="currentColor" /> : <Play size={12} fill="currentColor" />}
+    </button>
+  )
+}
+
+/* ═══════════════════════════════════════
+   Admin / NGO — Trip Row
    ═══════════════════════════════════════ */
 function TripRow({ trip, onSimulate, flyTo }: { trip: any; onSimulate: (id: string) => void; flyTo: (lat: number, lng: number) => void }) {
   const [expanded, setExpanded] = React.useState(false)
   const stops = trip.stops || []
   const startName = trip.station?.name || 'محطة الانطلاق'
+  const routeColor = trip.color || COLORS.route[0]
 
   return (
     <div style={{ borderBottom: '1px solid var(--border, rgba(0,0,0,0.05))' }}>
@@ -98,27 +125,28 @@ function TripRow({ trip, onSimulate, flyTo }: { trip: any; onSimulate: (id: stri
           <div style={{ color: 'var(--text-muted, #64748b)', width: 16 }}>
             {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
           </div>
-          <Truck size={16} style={{ color: 'var(--danger, #ef4444)' }} strokeWidth={1.5} />
+          <span style={{ width: 4, height: 24, borderRadius: 'var(--radius-xs)', background: routeColor, flexShrink: 0 }} />
           <div style={{ display: 'flex', flexDirection: 'column' }}>
             <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-main, #1e293b)' }}>
-              مسار الدعم {trip.id?.substring(0, 4)}
+              مسار التوزيع {trip.id?.substring(0, 4)}
             </span>
             <span style={{ fontSize: '0.7rem', color: 'var(--text-muted, #64748b)' }}>
-              {stops.length} محطات • {(trip.distance || 0).toFixed(1)} كم • {(trip.demand || 0).toLocaleString()} لتر
+              {stops.length} نقاط • {(trip.distance || 0).toFixed(1)} كم • {(trip.demand || 0).toLocaleString('en-US')} لتر
             </span>
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <button onClick={(e) => { e.stopPropagation(); trip.station && flyTo(trip.station.lat, trip.station.lng) }} style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: '4px', color: 'var(--text-muted, #94a3b8)' }} title="الذهاب على الخريطة"><Navigation size={14} /></button>
-          <button onClick={(e) => { e.stopPropagation(); onSimulate(trip.id) }} style={{ background: 'var(--bg-elevated, #fff)', border: '1px solid var(--border, #cbd5e1)', borderRadius: 4, cursor: 'pointer', padding: '2px 8px', display: 'flex', alignItems: 'center', gap: 4, color: 'var(--primary, #2563eb)', fontSize: '0.7rem', fontWeight: 600 }} title="محاكاة الرحلة"><PlayCircle size={12} /> محاكاة</button>
+          <SimulateToggle tripId={trip.id} color={routeColor} onSimulate={onSimulate} />
         </div>
       </div>
+      <SimulationControls tripId={trip.id} color={routeColor} />
       {expanded && (
         <div style={{ background: 'var(--bg-dark, #f8fafc)', padding: '8px 16px 12px 32px', borderTop: '1px solid var(--border, rgba(0,0,0,0.03))' }}>
           <div style={{ display: 'flex', flexDirection: 'column', position: 'relative' }}>
             <div style={{ position: 'absolute', top: 12, bottom: 12, right: 6, width: 2, background: 'var(--border, #cbd5e1)', zIndex: 0 }} />
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '4px 0', position: 'relative', zIndex: 1 }}>
-              <div style={{ width: 14, height: 14, borderRadius: 4, background: 'var(--primary, #6A4C93)', border: '2px solid var(--bg-dark, #f8fafc)', flexShrink: 0 }} />
+              <div style={{ width: 14, height: 14, borderRadius: 'var(--radius-sm)', background: 'var(--primary, #6A4C93)', border: '2px solid var(--bg-dark, #f8fafc)', flexShrink: 0 }} />
               <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-main, #334155)' }}>{startName} (الانطلاق)</span>
             </div>
             {stops.map((stop: any, idx: number) => (
@@ -128,12 +156,12 @@ function TripRow({ trip, onSimulate, flyTo }: { trip: any; onSimulate: (id: stri
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flex: 1 }}>
                   <span style={{ fontSize: '0.75rem', color: 'var(--text-main, #334155)' }}>{stop.name}</span>
-                  <span style={{ fontSize: '0.7rem', color: 'var(--success, #10b981)', fontWeight: 600 }}>{stop.demand.toLocaleString()} لتر</span>
+                  <span style={{ fontSize: '0.7rem', color: 'var(--success, #16a34a)', fontWeight: 600 }}>{stop.demand.toLocaleString('en-US')} لتر</span>
                 </div>
               </div>
             ))}
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '4px 0', position: 'relative', zIndex: 1 }}>
-              <div style={{ width: 14, height: 14, borderRadius: 4, background: 'var(--text-muted, #94a3b8)', border: '2px solid var(--bg-dark, #f8fafc)', flexShrink: 0 }} />
+              <div style={{ width: 14, height: 14, borderRadius: 'var(--radius-sm)', background: 'var(--text-muted, #94a3b8)', border: '2px solid var(--bg-dark, #f8fafc)', flexShrink: 0 }} />
               <span style={{ fontSize: '0.75rem', color: 'var(--text-muted, #64748b)' }}>العودة للمحطة</span>
             </div>
           </div>
@@ -157,7 +185,7 @@ function DriverTripsContent() {
   const addNotification = useUIStore((s) => s.addNotification)
   const trips = useDataStore((s) => s.trips)
   const map = useMapStore((s) => s.map)
-  const { startSimulation } = useSimulationStore()
+  const startSimulation = useSimulationStore((s) => s.startSimulation)
 
   const [confirmingPoint, setConfirmingPoint] = useState<Point | null>(null)
   const [gps, setGPS] = useState<GPSPosition | null>(null)
@@ -188,7 +216,7 @@ function DriverTripsContent() {
 
   const handleStartDelivery = useCallback((pointId: string) => {
     updateReservationStatus(pointId, 'in_transit')
-    addNotification('🚛 بدأ التوصيل — الشاحنة في الطريق', 'info')
+    addNotification('انطلقت الشاحنة', 'info')
   }, [updateReservationStatus, addNotification])
 
   const handleArrived = useCallback((point: Point) => { setConfirmingPoint(point) }, [])
@@ -207,16 +235,16 @@ function DriverTripsContent() {
       }
       addDelivery(delivery)
       updateReservationStatus(point.id, 'delivered')
-      setTimeout(() => { updateReservationStatus(point.id, 'verified'); updateDelivery(delivery.id, { status: 'verified' }); addNotification('✅ تم التحقق — العملية مكتملة', 'success') }, 3000)
+      setTimeout(() => { updateReservationStatus(point.id, 'verified'); updateDelivery(delivery.id, { status: 'verified' }); addNotification('اكتملت العملية', 'success') }, 3000)
       setConfirmingPoint(null)
-      addNotification(`📦 تم تسجيل التسليم — "${point.name}"`, 'success')
+      addNotification(`تم توثيق تسليم "${point.name}"`, 'success')
     },
     [institutionId, isOnline, addDelivery, updateReservationStatus, updateDelivery, addNotification]
   )
 
   // ── Confirmation form overlay ──
   if (confirmingPoint) {
-    return <InlineConfirmForm point={confirmingPoint} gps={gps} onConfirm={(n, l, no) => handleConfirmDelivery(confirmingPoint, n, l, no)} onCancel={() => setConfirmingPoint(null)} />
+    return <InlineConfirmForm point={confirmingPoint} gps={gps} onConfirm={(n, t, no) => handleConfirmDelivery(confirmingPoint, n, t, no)} onCancel={() => setConfirmingPoint(null)} />
   }
 
   const ngoColor = myNGO?.color || '#2563eb'
@@ -232,7 +260,7 @@ function DriverTripsContent() {
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <div style={{
-            width: 32, height: 32, borderRadius: 8,
+            width: 32, height: 32, borderRadius: 'var(--radius-sm)',
             background: `${ngoColor}15`, border: `1.5px solid ${ngoColor}30`,
             display: 'flex', alignItems: 'center', justifyContent: 'center',
           }}>
@@ -261,9 +289,9 @@ function DriverTripsContent() {
             <span>التقدم اليومي</span>
             <span>{completedToday.length}/{myTasks.length} مهمة</span>
           </div>
-          <div style={{ height: 6, borderRadius: 10, background: 'var(--bg-dark, #f1f5f9)', border: '1px solid var(--border, #e2e8f0)', overflow: 'hidden' }}>
+          <div style={{ height: 6, borderRadius: 'var(--radius-md)', background: 'var(--bg-dark, #f1f5f9)', border: '1px solid var(--border, #e2e8f0)', overflow: 'hidden' }}>
             <div style={{
-              height: '100%', borderRadius: 10,
+              height: '100%', borderRadius: 'var(--radius-md)',
               width: myTasks.length > 0 ? `${(completedToday.length / myTasks.length) * 100}%` : '0%',
               background: `linear-gradient(90deg, ${ngoColor}, ${ngoColor}CC)`,
               transition: 'width 0.5s ease',
@@ -271,7 +299,7 @@ function DriverTripsContent() {
           </div>
         </div>
         <div style={{
-          width: 42, height: 42, borderRadius: 10,
+          width: 42, height: 42, borderRadius: 'var(--radius-md)',
           background: 'var(--bg-dark, #f1f5f9)', border: '1px solid var(--border, #e2e8f0)',
           display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
         }}>
@@ -286,7 +314,7 @@ function DriverTripsContent() {
         {/* Trips — unified: simulation + documentation in one card */}
         {myTrips.length > 0 && (
           <>
-            <SectionHeader title={`الرحلات المعتمدة (${myTrips.length})`} icon={Route} />
+            <SectionHeader title={`مسارات التوزيع المعتمدة (${myTrips.length})`} icon={Route} />
             {myTrips.map((trip: any) => (
               <DriverTripRow
                 key={trip.id}
@@ -347,8 +375,8 @@ function DriverTripsContent() {
             textAlign: 'center', padding: '48px 16px', color: 'var(--text-muted, #94a3b8)',
           }}>
             <Truck size={40} strokeWidth={1} style={{ marginBottom: 12, opacity: 0.4 }} />
-            <div style={{ fontSize: '0.85rem', fontWeight: 700, marginBottom: 4, color: 'var(--text-main, #475569)' }}>لا توجد مهام حالياً</div>
-            <div style={{ fontSize: '0.75rem' }}>ستظهر هنا نقاط التوزيع المحجوزة والرحلات المحسوبة</div>
+            <div style={{ fontSize: '0.85rem', fontWeight: 700, marginBottom: 4, color: 'var(--text-main, #475569)' }}>لا توجد مهام بعد</div>
+            <div style={{ fontSize: '0.75rem' }}>ستظهر هنا نقاط التوزيع المخصصة ومسارات التوزيع</div>
           </div>
         )}
       </div>
@@ -396,44 +424,16 @@ function DriverTripRow({ trip, onSimulate, flyTo, onDocumentStop, onStartStop, m
           <Truck size={16} style={{ color: ngoColor }} strokeWidth={1.5} />
           <div style={{ display: 'flex', flexDirection: 'column' }}>
             <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-main, #1e293b)' }}>
-              رحلة {trip.id?.substring(0, 4)}
+              مسار {trip.id?.substring(0, 4)}
             </span>
             <span style={{ fontSize: '0.7rem', color: 'var(--text-muted, #64748b)' }}>
-              {stops.length} نقاط • {(trip.distance || 0).toFixed(1)} كم • {(trip.demand || 0).toLocaleString()} لتر
+              {stops.length} نقاط • {(trip.distance || 0).toFixed(1)} كم • {(trip.demand || 0).toLocaleString('en-US')} لتر
             </span>
           </div>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          {/* Simulate button */}
-          <button
-            onClick={(e) => { e.stopPropagation(); onSimulate(trip.id) }}
-            style={{
-              background: 'var(--bg-elevated, #fff)',
-              border: `1px solid ${ngoColor}30`,
-              borderRadius: 6, cursor: 'pointer',
-              padding: '4px 10px',
-              display: 'flex', alignItems: 'center', gap: 4,
-              color: ngoColor,
-              fontSize: '0.68rem', fontWeight: 700,
-              fontFamily: 'inherit',
-              transition: 'all 0.2s',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
-            }}
-            title="محاكاة الرحلة"
-            onMouseEnter={(e) => {
-              e.currentTarget.style.background = `${ngoColor}10`;
-              e.currentTarget.style.borderColor = `${ngoColor}50`;
-              e.currentTarget.style.boxShadow = `0 2px 8px ${ngoColor}20`;
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.background = 'var(--bg-elevated, #fff)';
-              e.currentTarget.style.borderColor = `${ngoColor}30`;
-              e.currentTarget.style.boxShadow = '0 1px 3px rgba(0,0,0,0.04)';
-            }}
-          >
-            <PlayCircle size={13} /> محاكاة
-          </button>
+          <SimulateToggle tripId={trip.id} color={trip.color || ngoColor} onSimulate={onSimulate} />
 
           {/* Mini circular progress */}
           <div style={{ width: 34, height: 34, borderRadius: '50%', position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -446,6 +446,8 @@ function DriverTripRow({ trip, onSimulate, flyTo, onDocumentStop, onStartStop, m
         </div>
       </div>
 
+      <SimulationControls tripId={trip.id} color={trip.color || ngoColor} />
+
       {/* Expanded view — stops + action buttons */}
       {expanded && (
         <div style={{ background: 'var(--bg-dark, #f8fafc)', borderTop: '1px solid var(--border, rgba(0,0,0,0.03))' }}>
@@ -454,14 +456,14 @@ function DriverTripRow({ trip, onSimulate, flyTo, onDocumentStop, onStartStop, m
             <button
               onClick={(e) => { e.stopPropagation(); trip.station && flyTo(trip.station.lat, trip.station.lng) }}
               style={{
-                padding: '8px 12px', borderRadius: 6,
+                padding: '8px 12px', borderRadius: 'var(--radius-sm)',
                 background: 'var(--bg-elevated, #fff)', border: '1px solid var(--border, #cbd5e1)',
                 color: 'var(--text-muted, #64748b)', fontSize: '0.72rem', fontWeight: 700,
                 cursor: 'pointer', fontFamily: 'inherit',
                 display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4,
               }}
             >
-              <Navigation size={13} /> الانتقال للمحطة
+              <Navigation size={13} /> الانتقال لمحطة التجميع
             </button>
           </div>
 
@@ -472,7 +474,7 @@ function DriverTripRow({ trip, onSimulate, flyTo, onDocumentStop, onStartStop, m
 
               {/* Start node */}
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '4px 0', position: 'relative', zIndex: 1 }}>
-                <div style={{ width: 14, height: 14, borderRadius: 4, background: ngoColor, border: '2px solid var(--bg-dark, #f8fafc)', flexShrink: 0 }} />
+                <div style={{ width: 14, height: 14, borderRadius: 'var(--radius-sm)', background: ngoColor, border: '2px solid var(--bg-dark, #f8fafc)', flexShrink: 0 }} />
                 <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-main, #334155)' }}>{startName} (الانطلاق)</span>
               </div>
 
@@ -509,7 +511,7 @@ function DriverTripRow({ trip, onSimulate, flyTo, onDocumentStop, onStartStop, m
                             {stop.name}
                           </span>
                           <span style={{
-                            fontSize: '0.6rem', fontWeight: 700, padding: '2px 8px', borderRadius: 8,
+                            fontSize: '0.6rem', fontWeight: 700, padding: '2px 8px', borderRadius: 'var(--radius-sm)',
                             color: statusInfo?.color || '#6B7280',
                             background: `${statusInfo?.color || '#6B7280'}12`,
                             border: `1px solid ${statusInfo?.color || '#6B7280'}20`,
@@ -519,13 +521,13 @@ function DriverTripRow({ trip, onSimulate, flyTo, onDocumentStop, onStartStop, m
                         </div>
 
                         <span style={{ fontSize: '0.68rem', color: 'var(--text-muted, #64748b)' }}>
-                          💧 {(stop.demand || 0).toLocaleString()} لتر
+                          {(stop.demand || 0).toLocaleString('en-US')} لتر
                         </span>
 
                         {/* Action per stop */}
                         {point && isPending && (
                           <button onClick={(e) => { e.stopPropagation(); onStartStop(stop.id) }} style={{
-                            marginTop: 2, padding: '7px 10px', borderRadius: 6, width: '100%',
+                            marginTop: 2, padding: '7px 10px', borderRadius: 'var(--radius-sm)', width: '100%',
                             background: 'var(--bg-elevated, #fff)', border: `1.5px solid ${ngoColor}40`,
                             color: ngoColor, fontSize: '0.72rem', fontWeight: 700,
                             cursor: 'pointer', fontFamily: 'inherit',
@@ -536,7 +538,7 @@ function DriverTripRow({ trip, onSimulate, flyTo, onDocumentStop, onStartStop, m
                         )}
                         {point && isInTransit && (
                           <button onClick={(e) => { e.stopPropagation(); onDocumentStop(point) }} style={{
-                            marginTop: 2, padding: '8px 10px', borderRadius: 6, width: '100%',
+                            marginTop: 2, padding: '8px 10px', borderRadius: 'var(--radius-sm)', width: '100%',
                             background: 'linear-gradient(135deg, #10B981 0%, #059669 100%)',
                             color: '#fff', border: 'none', fontSize: '0.72rem', fontWeight: 800,
                             cursor: 'pointer', fontFamily: 'inherit',
@@ -554,8 +556,8 @@ function DriverTripRow({ trip, onSimulate, flyTo, onDocumentStop, onStartStop, m
 
               {/* Return node */}
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '4px 0', position: 'relative', zIndex: 1, opacity: 0.6 }}>
-                <div style={{ width: 14, height: 14, borderRadius: 4, background: 'var(--text-muted, #94a3b8)', border: '2px solid var(--bg-dark, #f8fafc)', flexShrink: 0 }} />
-                <span style={{ fontSize: '0.72rem', color: 'var(--text-muted, #64748b)' }}>↩ العودة للمحطة</span>
+                <div style={{ width: 14, height: 14, borderRadius: 'var(--radius-sm)', background: 'var(--text-muted, #94a3b8)', border: '2px solid var(--bg-dark, #f8fafc)', flexShrink: 0 }} />
+                <span style={{ fontSize: '0.72rem', color: 'var(--text-muted, #64748b)' }}>العودة للمحطة</span>
               </div>
             </div>
           </div>
@@ -598,7 +600,7 @@ function DriverTaskCard({ point, ngoColor, onStart, onArrived, onFlyTo }: {
               {point.name}
             </span>
             <span style={{
-              fontSize: '0.6rem', fontWeight: 700, padding: '1px 6px', borderRadius: 6, whiteSpace: 'nowrap',
+              fontSize: '0.6rem', fontWeight: 700, padding: '1px 6px', borderRadius: 'var(--radius-sm)', whiteSpace: 'nowrap',
               background: `${status?.color || '#6B7280'}12`,
               color: status?.color || '#6B7280',
               border: `1px solid ${status?.color || '#6B7280'}20`,
@@ -607,7 +609,7 @@ function DriverTaskCard({ point, ngoColor, onStart, onArrived, onFlyTo }: {
             </span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.7rem', color: 'var(--text-muted, #64748b)', marginTop: 2 }}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: 2 }}><Droplets size={10} color={ngoColor} /> {point.demand.toLocaleString()} لتر</span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 2 }}><Scale size={10} color={ngoColor} /> {point.demand.toLocaleString('en-US')} لتر</span>
             <span>•</span>
             <span>{point.governorate}</span>
           </div>
@@ -628,7 +630,7 @@ function DriverTaskCard({ point, ngoColor, onStart, onArrived, onFlyTo }: {
         }}>
           {point.reservationStatus === 'reserved' && (
             <button onClick={onStart} style={{
-              width: '100%', padding: '8px 12px', borderRadius: 6,
+              width: '100%', padding: '8px 12px', borderRadius: 'var(--radius-sm)',
               background: 'var(--bg-elevated, #fff)', border: `1.5px solid ${ngoColor}40`,
               color: ngoColor, fontWeight: 700, fontSize: '0.72rem',
               cursor: 'pointer', fontFamily: 'inherit',
@@ -639,7 +641,7 @@ function DriverTaskCard({ point, ngoColor, onStart, onArrived, onFlyTo }: {
           )}
           {isInTransit && (
             <button onClick={onArrived} style={{
-              width: '100%', padding: '8px 12px', borderRadius: 6,
+              width: '100%', padding: '8px 12px', borderRadius: 'var(--radius-sm)',
               background: 'linear-gradient(135deg, #10B981 0%, #059669 100%)',
               color: '#fff', border: 'none', fontWeight: 800, fontSize: '0.72rem',
               cursor: 'pointer', fontFamily: 'inherit',
@@ -674,7 +676,7 @@ function InlineConfirmForm({ point, gps, onConfirm, onCancel }: {
       }}>
         <button onClick={onCancel} style={{
           background: 'var(--bg-elevated, #fff)', border: '1px solid var(--border, #e2e8f0)',
-          color: 'var(--text-main, #334155)', cursor: 'pointer', padding: 6, borderRadius: 6,
+          color: 'var(--text-main, #334155)', cursor: 'pointer', padding: 6, borderRadius: 'var(--radius-sm)',
           display: 'flex', alignItems: 'center',
         }}>
           <ArrowRight size={14} />
@@ -687,52 +689,52 @@ function InlineConfirmForm({ point, gps, onConfirm, onCancel }: {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           {/* Point Info */}
           <div style={{
-            background: 'var(--bg-dark, #f8fafc)', borderRadius: 8, padding: '12px 14px',
+            background: 'var(--bg-dark, #f8fafc)', borderRadius: 'var(--radius-sm)', padding: '12px 14px',
             border: '1px solid var(--border, #e2e8f0)',
           }}>
-            <div style={{ fontWeight: 700, fontSize: '0.85rem', marginBottom: 6, color: 'var(--text-main, #1e293b)' }}>📍 {point.name}</div>
+            <div style={{ fontWeight: 700, fontSize: '0.85rem', marginBottom: 6, color: 'var(--text-main, #1e293b)' }}>{point.name}</div>
             <div style={{ fontSize: '0.72rem', color: 'var(--text-muted, #64748b)', display: 'flex', flexDirection: 'column', gap: 4 }}>
-              <span>📌 {point.governorate}{point.neighborhood ? ` — ${point.neighborhood}` : ''}</span>
-              <span>💧 الحصة: {point.demand.toLocaleString()} لتر</span>
-              {gps && <span>🛰 GPS: {gps.lat.toFixed(5)}, {gps.lng.toFixed(5)}</span>}
-              <span>🕐 {new Date().toLocaleString('ar-EG')}</span>
+              <span>{point.governorate}{point.neighborhood ? ` — ${point.neighborhood}` : ''}</span>
+              <span>الكمية التقديرية: {point.demand.toLocaleString('en-US')} لتر</span>
+              {gps && <span>GPS: {gps.lat.toFixed(5)}, {gps.lng.toFixed(5)}</span>}
+              <span>{new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span>
             </div>
           </div>
 
           {/* Form */}
           <div>
             <label style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-muted, #64748b)', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 4 }}>
-              <User size={12} /> اسم المستلم
+              <User size={12} /> مشرف النقطة
             </label>
             <input value={receiverName} onChange={(e) => setReceiverName(e.target.value)} placeholder="مثال: أحمد محمد" autoFocus style={inputStyle} />
           </div>
 
           <div>
             <label style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-muted, #64748b)', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 4 }}>
-              <Droplets size={12} /> الكمية المسلّمة (لتر)
+              <Scale size={12} /> الكمية الفعلية (لتر)
             </label>
             <input value={String(confirmedLiters)} onChange={(e) => setConfirmedLiters(+e.target.value || 0)} type="number" style={inputStyle} />
           </div>
 
           {confirmedLiters < point.demand && (
             <div style={{
-              padding: '8px 12px', borderRadius: 6, fontSize: '0.72rem',
+              padding: '8px 12px', borderRadius: 'var(--radius-sm)', fontSize: '0.72rem',
               background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.2)',
               color: '#d97706', display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600,
             }}>
-              <AlertTriangle size={13} /> الكمية أقل من الحصة ({point.demand.toLocaleString()} لتر)
+              <AlertTriangle size={13} /> أقل من التقدير ({point.demand.toLocaleString('en-US')} لتر)
             </div>
           )}
 
           <div>
             <label style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-muted, #64748b)', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 4 }}>
-              ملاحظات (اختياري)
+              ملاحظات
             </label>
-            <textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="أي ملاحظات..." style={{ ...inputStyle, minHeight: 50, resize: 'vertical' }} />
+            <textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="ملاحظات ميدانية" style={{ ...inputStyle, minHeight: 50, resize: 'vertical' }} />
           </div>
 
           <button onClick={() => onConfirm(receiverName, confirmedLiters, notes)} disabled={!canSubmit} style={{
-            width: '100%', padding: '12px 14px', borderRadius: 6,
+            width: '100%', padding: '12px 14px', borderRadius: 'var(--radius-sm)',
             background: canSubmit ? 'linear-gradient(135deg, #10B981 0%, #059669 100%)' : 'var(--bg-dark, #f1f5f9)',
             color: canSubmit ? '#fff' : 'var(--text-muted, #94a3b8)',
             border: canSubmit ? 'none' : '1px solid var(--border, #e2e8f0)',
@@ -740,7 +742,7 @@ function InlineConfirmForm({ point, gps, onConfirm, onCancel }: {
             fontFamily: 'inherit', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
             boxShadow: canSubmit ? '0 3px 12px rgba(16,185,129,0.2)' : 'none',
           }}>
-            <Shield size={16} /> تأكيد التسليم النهائي
+            <Shield size={16} /> تأكيد التسليم
           </button>
         </div>
       </div>
@@ -752,7 +754,7 @@ function InlineConfirmForm({ point, gps, onConfirm, onCancel }: {
 function CompletedMini({ point, delivery }: { point: Point; delivery?: DeliveryRecord }) {
   const isVerified = point.reservationStatus === 'verified'
   const dotColor = isVerified ? '#10b981' : '#64748b'
-  const statusText = delivery?.pendingSync ? 'قيد المزامنة' : (isVerified ? 'مؤكّد' : 'تم التسليم')
+  const statusText = delivery?.pendingSync ? 'قيد المزامنة' : (isVerified ? 'مؤكّد' : 'تم التوزيع')
   const statusColor = delivery?.pendingSync ? '#d97706' : (isVerified ? '#10b981' : '#64748b')
 
   return (
@@ -772,15 +774,15 @@ function CompletedMini({ point, delivery }: { point: Point; delivery?: DeliveryR
           }}>
             {point.name}
           </span>
-          {delivery?.pendingSync && <span title="بانتظار المزامنة" style={{ fontSize: '0.6rem' }}>🔄</span>}
+          {delivery?.pendingSync && <RefreshCw size={10} style={{ color: '#d97706' }} />}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.7rem', color: 'var(--text-muted, #64748b)', marginTop: 2 }}>
-          <span><Droplets size={10} style={{ verticalAlign: 'middle' }} /> {delivery?.liters?.toLocaleString() || point.demand.toLocaleString()} لتر</span>
-          {delivery?.receipt?.receiverName && <><span>•</span><span>👤 {delivery.receipt.receiverName}</span></>}
+          <span><Scale size={10} style={{ verticalAlign: 'middle' }} /> {delivery?.liters?.toLocaleString('en-US') || point.demand.toLocaleString('en-US')} لتر</span>
+          {delivery?.receipt?.receiverName && <><span>•</span><span>{delivery.receipt.receiverName}</span></>}
         </div>
       </div>
       <span style={{
-        padding: '2px 8px', borderRadius: 6, fontSize: '0.6rem', fontWeight: 700,
+        padding: '2px 8px', borderRadius: 'var(--radius-sm)', fontSize: '0.6rem', fontWeight: 700,
         background: `${statusColor}12`,
         color: statusColor,
         border: `1px solid ${statusColor}20`,
@@ -797,7 +799,7 @@ function StatusChip({ color, icon, text }: { color: string; icon: React.ReactNod
   return (
     <div style={{
       display: 'flex', alignItems: 'center', gap: 4,
-      padding: '3px 8px', borderRadius: 6,
+      padding: '3px 8px', borderRadius: 'var(--radius-sm)',
       background: 'var(--bg-elevated, #fff)', border: '1px solid var(--border, #e2e8f0)',
       fontSize: '0.62rem', fontWeight: 700, color,
     }}>
@@ -807,7 +809,7 @@ function StatusChip({ color, icon, text }: { color: string; icon: React.ReactNod
 }
 
 const inputStyle: React.CSSProperties = {
-  width: '100%', padding: '9px 12px', borderRadius: 6,
+  width: '100%', padding: '9px 12px', borderRadius: 'var(--radius-sm)',
   background: 'var(--bg-elevated, #fff)', border: '1.5px solid var(--border, #e2e8f0)',
   color: 'var(--text-main, #1e293b)', fontSize: '0.8rem', fontFamily: 'inherit', outline: 'none',
   transition: 'border-color 0.2s',
@@ -826,21 +828,20 @@ function AdminTripsContent() {
   const trips = useDataStore((s) => s.trips)
   const clearTrips = useDataStore((s) => s.clearTrips)
   const map = useMapStore((s) => s.map)
-  const { startSimulation } = useSimulationStore()
+  const startSimulation = useSimulationStore((s) => s.startSimulation)
   const flyTo = (lat: number, lng: number) => map?.flyTo([lat, lng], 14, { duration: 0.8 })
 
   return (
     <div style={{
-      display: 'flex', flexDirection: 'column', height: '100%',
+      display: 'flex', flexDirection: 'column', minHeight: '100%',
       background: 'var(--bg-elevated, #ffffff)',
-      border: '1px solid var(--border, #e2e8f0)', borderRadius: 8, overflow: 'hidden',
+      border: '1px solid var(--border, #e2e8f0)', borderRadius: 'var(--radius-sm)', overflow: 'clip',
     }}>
-      <SectionHeader title={`الرحلات المحسوبة (${trips.length})`} icon={Route} onClear={trips.length > 0 ? clearTrips : undefined} actionText="تفريغ القائمة" />
+      <SectionHeader title={`المسارات (${trips.length})`} icon={Route} onClear={trips.length > 0 ? clearTrips : undefined} actionText="مسح" />
       {trips.length === 0 ? (
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '48px 16px', color: 'var(--text-muted, #94a3b8)' }}>
           <Truck size={36} strokeWidth={1} style={{ marginBottom: 12, opacity: 0.5 }} />
-          <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-main, #475569)' }}>لا توجد رحلات حالياً</span>
-          <span style={{ fontSize: '0.75rem', marginTop: 4, textAlign: 'center' }}>الرجاء تشغيل المعالج لحساب مسارات التوزيع الذكية</span>
+          <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-main, #475569)' }}>لا توجد مسارات. ابدأ بتخطيط مسار.</span>
         </div>
       ) : (
         <div style={{ flex: 1, overflowY: 'auto' }}>

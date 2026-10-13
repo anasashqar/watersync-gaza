@@ -1,103 +1,135 @@
 /**
- * WaterSync — Control Panel — Professional Desktop-Software Grade UI
+ * WaterSync — Layers & Control Panel
  */
 
 import { useDataStore } from '@/stores/useDataStore'
 import { useMapStore } from '@/stores/useMapStore'
+import { ZONE_TYPES } from '@/lib/constants/colors'
 import {
-  Map as MapIcon,
-  Layers,
-  AlertOctagon,
-  Settings,
   Globe,
   Tag,
   Eye,
-  EyeOff
+  EyeOff,
+  Trash2,
 } from 'lucide-react'
 
-// Helper component for a single layer row
+/** One compact row: visibility + colour + name, with an inline transparency slider when active */
 function LayerRow({
-  label, isActive, onToggle, color, onChangeColor, isBaseMap = false
+  label, isActive, onToggle, color, onChangeColor, isBaseMap = false, opacity, onOpacity, weight, onWeight
 }: {
   label: string, isActive: boolean, onToggle: () => void,
-  color?: string, onChangeColor?: (c: string) => void, isBaseMap?: boolean
+  color?: string, onChangeColor?: (c: string) => void, isBaseMap?: boolean,
+  /** 0–1; when given, a transparency slider shows inline on the active row */
+  opacity?: number, onOpacity?: (o: number) => void
+  /** Line width in px; when given, a width slider shows inline on the active row */
+  weight?: number, onWeight?: (w: number) => void
 }) {
+  const transparency = Math.round((1 - (opacity ?? 1)) * 100)
   return (
     <div style={{
-      display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-      padding: '8px 16px',
-      borderBottom: '1px solid var(--border, rgba(0,0,0,0.05))',
-      transition: 'background-color 0.2s',
-      cursor: 'pointer'
-    }}
-    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--bg-dark, rgba(0,0,0,0.02))'}
-    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-    onClick={onToggle}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        {/* Visibility Icon toggle instead of checkbox for professional look */}
-        <div style={{ color: isActive ? 'var(--primary, #2563eb)' : 'var(--text-muted, #94a3b8)' }}>
-          {isActive ? <Eye size={18} strokeWidth={1.5} /> : <EyeOff size={18} strokeWidth={1.5} />}
-        </div>
-
-        {/* Color picker block */}
+      display: 'flex', alignItems: 'center', gap: 8, minHeight: 36,
+      padding: '0 12px', borderBottom: '1px solid var(--border, rgba(0,0,0,0.05))',
+    }}>
+      <button
+        onClick={onToggle}
+        aria-pressed={isActive}
+        style={{
+          display: 'flex', alignItems: 'center', gap: 8, flex: '0 0 auto', minWidth: 118,
+          padding: '6px 0', border: 'none', background: 'none', cursor: 'pointer',
+          font: 'inherit', textAlign: 'start',
+        }}
+      >
+        <span style={{ display: 'flex', color: isActive ? 'var(--primary)' : 'var(--text-muted)' }}>
+          {isActive ? <Eye size={16} strokeWidth={1.6} /> : <EyeOff size={16} strokeWidth={1.6} />}
+        </span>
         {onChangeColor && color ? (
-          <div style={{ position: 'relative', width: 14, height: 14 }} onClick={e => e.stopPropagation()}>
+          <span style={{ position: 'relative', width: 12, height: 12, flexShrink: 0 }} onClick={e => e.stopPropagation()}>
             <input
-              type="color"
-              value={color}
-              onChange={(e) => onChangeColor(e.target.value)}
-              style={{
-                opacity: 0, position: 'absolute', inset: 0, width: '100%', height: '100%', cursor: 'pointer'
-              }}
+              type="color" value={color} onChange={(e) => onChangeColor(e.target.value)}
+              aria-label={`لون ${label}`}
+              style={{ opacity: 0, position: 'absolute', inset: 0, width: '100%', height: '100%', cursor: 'pointer' }}
             />
-            <div style={{
-              width: '100%', height: '100%', borderRadius: 3,
-              backgroundColor: color,
-              border: '1px solid rgba(0,0,0,0.2)'
+            <span style={{
+              display: 'block', width: '100%', height: '100%', borderRadius: 'var(--radius-xs)',
+              backgroundColor: color, border: '1px solid rgba(0,0,0,0.2)',
             }} />
-          </div>
-        ) : (
-             isBaseMap && <Globe size={16} color="var(--text-muted, #64748b)" />
-        )}
-        
+          </span>
+        ) : isBaseMap && <Globe size={13} color="var(--text-muted)" />}
         <span style={{
-          fontSize: '0.85rem',
-          fontWeight: isActive ? 600 : 500,
-          color: isActive ? 'var(--text-main, #1e293b)' : 'var(--text-muted, #64748b)'
+          fontSize: '0.8rem', fontWeight: isActive ? 600 : 500, whiteSpace: 'nowrap',
+          color: isActive ? 'var(--text-main)' : 'var(--text-muted)',
         }}>
           {label}
         </span>
-      </div>
+      </button>
+
+      {isActive && onOpacity && (
+        <>
+          <input
+            type="range" min={0} max={90} step={5}
+            value={transparency}
+            onChange={(e) => onOpacity(1 - Number(e.target.value) / 100)}
+            aria-label={`شفافية ${label}`}
+            title="الشفافية"
+            style={{ flex: 1, minWidth: 0, accentColor: 'var(--primary)' }}
+          />
+          <span className="tabular" style={{ width: 30, fontSize: '0.7rem', color: 'var(--text-muted)', textAlign: 'left' }}>
+            {transparency}%
+          </span>
+        </>
+      )}
+
+      {isActive && onWeight && (
+        <>
+          <input
+            type="range" min={1} max={8} step={0.5}
+            value={weight}
+            onChange={(e) => onWeight(Number(e.target.value))}
+            aria-label={`سمك ${label}`}
+            title="السمك"
+            style={{ flex: 1, minWidth: 0, accentColor: 'var(--primary)' }}
+          />
+          <span className="tabular" style={{ width: 30, fontSize: '0.7rem', color: 'var(--text-muted)', textAlign: 'left' }}>
+            {weight}px
+          </span>
+        </>
+      )}
     </div>
   )
 }
 
-function SectionHeader({ title, icon: Icon }: { title: string, icon: any }) {
+/** Small caption between groups — no bar, no icon */
+function SectionHeader({ title, aside }: { title: string, aside?: React.ReactNode }) {
   return (
     <div style={{
-      display: 'flex', alignItems: 'center', gap: 8,
-      padding: '10px 16px',
-      background: 'var(--bg-dark, #f8fafc)',
-      borderBottom: '1px solid var(--border, #e2e8f0)',
-      borderTop: '1px solid var(--border, #e2e8f0)',
-      marginTop: -1, // Collapse borders
+      display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+      padding: '10px 12px 4px', fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-muted)',
     }}>
-      <Icon size={16} style={{ color: 'var(--primary-soft, #64748b)' }} strokeWidth={2} />
-      <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-main, #334155)' }}>
-        {title}
-      </span>
+      {title}
+      {aside}
     </div>
   )
 }
 
-export function ConstraintsPanel() {
+const segBtn = (active: boolean): React.CSSProperties => ({
+  padding: '3px 10px', border: 'none', cursor: 'pointer', font: 'inherit', fontSize: '0.72rem',
+  background: active ? 'var(--primary-soft)' : 'transparent',
+  color: active ? 'var(--primary)' : 'var(--text-muted)', fontWeight: active ? 700 : 500,
+})
+
+/** Layers & map display, or the danger-zone registry */
+export function ConstraintsPanel({ section }: { section: 'layers' | 'zones' }) {
   const exclusionZones = useDataStore((s) => s.exclusionZones)
+  const deleteExclusionZoneAsync = useDataStore((s) => s.deleteExclusionZoneAsync)
   
   const layerVisibility = useMapStore((s) => s.layerVisibility)
   const toggleLayerVisibility = useMapStore((s) => s.toggleLayerVisibility)
   const layerColors = useMapStore((s) => s.layerColors) || {} 
   const setLayerColor = useMapStore((s) => s.setLayerColor)
+  const layerOpacity = useMapStore((s) => s.layerOpacity)
+  const setLayerOpacity = useMapStore((s) => s.setLayerOpacity)
+  const routeWeight = useMapStore((s) => s.routeWeight)
+  const setRouteWeight = useMapStore((s) => s.setRouteWeight)
 
   const baseMapSource = useMapStore((s) => s.baseMapSource)
   const setBaseMapSource = useMapStore((s) => s.setBaseMapSource)
@@ -109,7 +141,7 @@ export function ConstraintsPanel() {
     { key: 'gov', label: 'المحافظات' },
     { key: 'neigh', label: 'الأحياء' },
     { key: 'streets', label: 'الشوارع' },
-    { key: 'bufferZone', label: 'المنطقة العازلة (الصفراء)' },
+    { key: 'bufferZone', label: 'المنطقة العازلة' },
   ]
 
   const WORK_LAYERS = [
@@ -121,64 +153,42 @@ export function ConstraintsPanel() {
   return (
     <div style={{
       display: 'flex', flexDirection: 'column',
-      height: '100%',
+      minHeight: '100%',
       background: 'var(--bg-elevated, #ffffff)',
       border: '1px solid var(--border, #e2e8f0)',
-      borderRadius: 8,
-      overflow: 'hidden',
+      borderRadius: 'var(--radius-sm)',
+      overflow: 'clip',
     }}>
-      <SectionHeader title="إعدادات الخريطة والعرض" icon={Settings} />
-      
-      <div style={{
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        padding: '10px 16px', borderBottom: '1px solid var(--border, #e2e8f0)'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <Globe size={16} color="var(--text-muted, #64748b)" />
-          <span style={{ fontSize: '0.85rem', color: 'var(--text-main, #334155)', fontWeight: 500 }}>مصدر الخريطة</span>
-        </div>
-        <select
-          value={baseMapSource}
-          onChange={(e) => setBaseMapSource(e.target.value as 'online' | 'offline')}
-          style={{
-            appearance: 'none',
-            background: 'var(--bg-dark, #f1f5f9)', border: '1px solid var(--border, #cbd5e1)',
-            borderRadius: 4, padding: '4px 12px',
-            fontSize: '0.8rem', color: 'var(--text-main, #1e293b)', cursor: 'pointer',
-            fontFamily: 'inherit', outline: 'none'
-          }}
-        >
-          <option value="online">متصل (أونلاين)</option>
-          <option value="offline">غير متصل (أوفلاين)</option>
-        </select>
-      </div>
-
-      <div style={{
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        padding: '10px 16px', borderBottom: '1px solid var(--border, #e2e8f0)',
-        cursor: 'pointer', transition: 'background-color 0.2s'
-      }}
-      onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--bg-dark, rgba(0,0,0,0.02))'}
-      onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-      onClick={() => setShowLabels(!showLabels)}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <Tag size={16} color="var(--text-muted, #64748b)" />
-          <span style={{ fontSize: '0.85rem', color: 'var(--text-main, #334155)', fontWeight: 500 }}>إظهار المسميات على الخريطة</span>
-        </div>
-        <div style={{ color: showLabels ? 'var(--primary, #2563eb)' : 'var(--text-muted, #94a3b8)' }}>
-          {showLabels ? <Eye size={18} strokeWidth={1.5} /> : <EyeOff size={18} strokeWidth={1.5} />}
-        </div>
-      </div>
-
+      {section === 'layers' && <>
+      <SectionHeader
+        title="الخريطة الأساسية"
+        aside={
+          <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <span role="group" aria-label="مصدر الخريطة" style={{ display: 'flex', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', overflow: 'hidden' }}>
+              <button style={segBtn(baseMapSource === 'offline')} aria-pressed={baseMapSource === 'offline'} onClick={() => setBaseMapSource('offline')}>محلية</button>
+              <button style={segBtn(baseMapSource === 'online')} aria-pressed={baseMapSource === 'online'} onClick={() => setBaseMapSource('online')}>متصلة</button>
+            </span>
+            <button
+              onClick={() => setShowLabels(!showLabels)}
+              aria-pressed={showLabels}
+              title="إظهار المسميات"
+              style={{ ...segBtn(showLabels), display: 'flex', alignItems: 'center', gap: 4, border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)' }}
+            >
+              <Tag size={11} /> المسميات
+            </button>
+          </span>
+        }
+      />
       <LayerRow
-        label="خريطة الأساس (Base Map)"
-        isActive={layerVisibility['baseMap'] ?? true} 
-        onToggle={() => toggleLayerVisibility('baseMap')} 
+        label="الخريطة"
+        isActive={layerVisibility['baseMap'] ?? true}
+        onToggle={() => toggleLayerVisibility('baseMap')}
         isBaseMap
+        opacity={layerOpacity.baseMap}
+        onOpacity={(o) => setLayerOpacity('baseMap', o)}
       />
 
-      <SectionHeader title="الطبقات الجغرافية الأساسية" icon={MapIcon} />
+      <SectionHeader title="الطبقات الأساسية" />
       {GIS_LAYERS.map((layer) => (
         <LayerRow
           key={layer.key}
@@ -187,10 +197,12 @@ export function ConstraintsPanel() {
           onToggle={() => toggleLayerVisibility(layer.key)}
           color={layerColors[layer.key] || '#cccccc'}
           onChangeColor={(c) => setLayerColor?.(layer.key, c)}
+          opacity={layerOpacity[layer.key]}
+          onOpacity={(o) => setLayerOpacity(layer.key, o)}
         />
       ))}
 
-      <SectionHeader title="البيانات التشغيلية" icon={Layers} />
+      <SectionHeader title="بيانات التشغيل" />
       {WORK_LAYERS.map((layer) => (
         <LayerRow
           key={layer.key}
@@ -199,17 +211,100 @@ export function ConstraintsPanel() {
           onToggle={() => toggleLayerVisibility(layer.key)}
           color={layerColors[layer.key] || '#cccccc'}
           onChangeColor={(c) => setLayerColor?.(layer.key, c)}
+          {...(layer.key === 'routes' && { weight: routeWeight, onWeight: setRouteWeight })}
         />
       ))}
+      </>}
 
-      <SectionHeader title={`القيود ومناطق الاستبعاد (${exclusionZones.length})`} icon={AlertOctagon} />
+      {/* ── Exclusion Zones List with Delete ── */}
+      {section === 'zones' && <>
+      <SectionHeader title="العرض على الخريطة" />
       <LayerRow
-        label="إظهار مناطق الاستبعاد على الخريطة"
+        label="إظهار مناطق الخطر"
         isActive={layerVisibility['exclusionZones']}
         onToggle={() => toggleLayerVisibility('exclusionZones')}
         color={layerColors['exclusionZones'] || '#ef4444'}
         onChangeColor={(c) => setLayerColor?.('exclusionZones', c)}
       />
+
+      {/* Zone list */}
+      <div style={{ overflowY: 'auto', flex: 1 }}>
+        {exclusionZones.length === 0 ? (
+          <div style={{ padding: '24px 16px', textAlign: 'center', color: 'var(--text-muted, #94a3b8)', fontSize: '0.8rem' }}>
+            لا توجد مناطق خطر
+          </div>
+        ) : (
+          exclusionZones.map((zone) => {
+            const zoneInfo = ZONE_TYPES[zone.type as keyof typeof ZONE_TYPES] || ZONE_TYPES.danger
+            return (
+              <div
+                key={zone.id}
+                style={{
+                  display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                  padding: '8px 14px',
+                  borderBottom: '1px solid var(--border, rgba(0,0,0,0.05))',
+                  transition: 'background-color 0.15s',
+                }}
+                onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(239,68,68,0.04)'}
+                onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+              >
+                {/* Zone dot + name */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
+                  <div style={{ width: 8, height: 8, borderRadius: '50%', background: zoneInfo.color, flexShrink: 0 }} />
+                  <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+                    <span style={{
+                      fontSize: '0.8rem', fontWeight: 600,
+                      color: 'var(--text-main, #1e293b)',
+                      whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'
+                    }}>
+                      {zone.name}
+                    </span>
+                    <span style={{
+                      fontSize: '0.7rem',
+                      color: zoneInfo.color,
+                      fontWeight: 500,
+                    }}>
+                      {zoneInfo.label} · {zone.shape === 'rectangle' ? 'مساحة' : zone.shape === 'polygon' ? 'مضلع' : zone.shape === 'street' ? 'شارع' : 'دائرة'}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Delete button */}
+                <button
+                  onClick={() => {
+                    if (window.confirm(`هل تريد حذف منطقة "${zone.name}"؟`)) {
+                      deleteExclusionZoneAsync(zone.id)
+                    }
+                  }}
+                  title="حذف المنطقة"
+                  style={{
+                    background: 'transparent',
+                    border: '1px solid rgba(239,68,68,0.3)',
+                    borderRadius: 'var(--radius-sm)',
+                    color: '#ef4444',
+                    cursor: 'pointer',
+                    padding: '4px 6px',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    transition: 'all 0.15s',
+                    flexShrink: 0,
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.background = '#ef4444'
+                    e.currentTarget.style.color = '#fff'
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.background = 'transparent'
+                    e.currentTarget.style.color = '#ef4444'
+                  }}
+                >
+                  <Trash2 size={13} />
+                </button>
+              </div>
+            )
+          })
+        )}
+      </div>
+      </>}
     </div>
   )
 }

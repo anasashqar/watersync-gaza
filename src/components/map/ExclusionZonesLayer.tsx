@@ -51,7 +51,7 @@ export function ExclusionZonesLayer() {
                   onClick={() => removeZone(zone.id)}
                   style={{
                     padding: '4px 10px', background: '#C41E3A', color: '#fff',
-                    border: 'none', borderRadius: 4, cursor: 'pointer', fontSize: '0.8rem',
+                    border: 'none', borderRadius: 'var(--radius-sm)', cursor: 'pointer', fontSize: '0.8rem',
                   }}
                 >
                   حذف

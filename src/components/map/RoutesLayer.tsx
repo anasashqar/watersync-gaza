@@ -6,10 +6,14 @@ import React from 'react'
 import { Polyline, Tooltip } from 'react-leaflet'
 import { useDataStore } from '@/stores/useDataStore'
 import { useMapStore } from '@/stores/useMapStore'
+import { useSimulationStore } from '@/stores/useSimulationStore'
+import { COLORS } from '@/lib/constants/colors'
 
 export function RoutesLayer() {
   const allTrips = useDataStore((s) => s.trips)
   const visible = useMapStore((s) => s.layerVisibility.routes)
+  const simTripId = useSimulationStore((s) => s.activeTripId)
+  const weight = useMapStore((s) => s.routeWeight)
   const activeNGOFilter = useDataStore((s) => s.activeNGOFilter)
 
   if (!visible || allTrips.length === 0) return null
@@ -30,30 +34,18 @@ export function RoutesLayer() {
         // Path is stored as [lng, lat] pairs — convert to [lat, lng] for Leaflet
         const positions = trip.path.map((coord: any) => [coord[1], coord[0]] as [number, number])
         
-        // Use institution color, fallback to neon cyan
-        const routeColor = trip.color || trip.institution?.color || '#00FFFF'
+        const routeColor = trip.color || COLORS.route[0]
+        // While a route is being simulated, the others step back
+        const dimmed = simTripId !== null && simTripId !== trip.id
 
         return (
           <React.Fragment key={trip.id}>
-            {/* Outer Glow / Shadow Line */}
             <Polyline
               positions={positions}
               pathOptions={{
                 color: routeColor,
-                weight: 10,
-                opacity: 0.25,
-                lineCap: 'round',
-                lineJoin: 'round',
-                className: 'route-glow-anim',
-              }}
-            />
-            {/* Main Core Line */}
-            <Polyline
-              positions={positions}
-              pathOptions={{
-                color: routeColor,
-                weight: 3.5,
-                opacity: 0.95,
+                weight,
+                opacity: dimmed ? 0.2 : 1,
                 lineCap: 'round',
                 lineJoin: 'round',
               }}
@@ -67,7 +59,7 @@ export function RoutesLayer() {
                     <b>المؤسسة:</b> {trip.institution?.name || 'غير محدد'}
                   </div>
                   <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                    <b>رقم الرحلة:</b> {trip.tripNumber} | <b>الشاحنة:</b> المخصصة رقم {trip.truckNumber}
+                    <b>الرحلة:</b> #{trip.tripNumber} · <b>الشاحنة:</b> #{trip.truckNumber}
                   </div>
                   <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
                     <b>الحمولة:</b> {(trip.demand || 0).toLocaleString()} لتر

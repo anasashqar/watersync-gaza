@@ -17,6 +17,12 @@ interface UIState {
   setActivePanel: (panel: SidebarPanel) => void
   toggleSidebar: () => void
 
+  // Editor: item opened from the stations / points lists
+  editTarget: { kind: 'station' | 'point'; id: string } | null
+  setEditTarget: (target: { kind: 'station' | 'point'; id: string } | null) => void
+  /** Open the editor section, optionally on one item */
+  openEditor: (target?: { kind: 'station' | 'point'; id: string }) => void
+
   // Search
   search: SearchState
   setSearchQuery: (query: string) => void
@@ -74,6 +80,10 @@ export const useUIStore = create<UIState>((set, get) => ({
   sidebarOpen: true,
   setActivePanel: (panel) => set({ activePanel: panel, sidebarOpen: true }),
   toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
+
+  editTarget: null,
+  setEditTarget: (editTarget) => set({ editTarget }),
+  openEditor: (target) => set({ activePanel: 'editor', sidebarOpen: true, editTarget: target ?? null }),
 
   // Search
   search: { query: '', isOpen: false, results: { stations: [], points: [], trips: [], zones: [] }, selectedIndex: -1 },

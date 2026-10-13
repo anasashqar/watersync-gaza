@@ -21,6 +21,18 @@ export function MapSetup() {
     return () => setMap(null as unknown as L.Map)
   }, [map, setMap])
 
+  // Scale markers with zoom: full size at 14+, shrinking as the view zooms out
+  useEffect(() => {
+    if (!map) return
+    const applyScale = () => {
+      const scale = Math.min(1, Math.max(0.8, 1 - (14 - map.getZoom()) * 0.07))
+      map.getContainer().style.setProperty('--marker-scale', scale.toFixed(2))
+    }
+    applyScale()
+    map.on('zoomend', applyScale)
+    return () => { map.off('zoomend', applyScale) }
+  }, [map])
+
   // Fix: Leaflet map doesn't auto-resize when parent container flex layout changes
   // Trigger invalidateSize whenever the sidebar toggles
   useEffect(() => {

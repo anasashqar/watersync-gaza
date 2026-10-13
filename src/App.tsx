@@ -1,18 +1,17 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { Routes, Route, useNavigate, useLocation } from 'react-router-dom'
-import { MapContainer, TileLayer, ZoomControl } from 'react-leaflet'
+import { MapContainer, TileLayer } from 'react-leaflet'
 import { GAZA_BOUNDS } from '@/lib/constants/geography'
 import { useUIStore } from '@/stores/useUIStore'
 import { useDatabaseStore } from '@/stores/useDatabaseStore'
 import { useDataStore } from '@/stores/useDataStore'
 import { useMapStore } from '@/stores/useMapStore'
-import { MapSetup, MapClickHandler, StationsLayer, PointsLayer, RoutesLayer, ExclusionZonesLayer, GovernoratesLayer, NeighborhoodsLayer, StreetsLayer, BufferZoneLayer, SpatialAnalysisControls, SimulationLayer } from '@/components/map'
+import { MapSetup, MapClickHandler, StationsLayer, PointsLayer, RoutesLayer, ExclusionZonesLayer, GovernoratesLayer, NeighborhoodsLayer, StreetsLayer, BufferZoneLayer, SpatialAnalysisControls, SimulationLayer, OpacityPane } from '@/components/map'
 import { AppToolbar } from '@/components/toolbar'
 import { Sidebar } from '@/components/sidebar'
-import { ToastContainer, SimulationPanel } from '@/components/ui'
+import { ToastContainer, MapBaseControls } from '@/components/ui'
 import { DashboardView, ReportsView } from '@/components/reports'
 
-import { LayerEditorPanel } from '@/components/editor'
 import { NotificationRulesEngine } from '@/services/NotificationRulesEngine'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { NGOContractManager } from '@/components/onboarding/NGOContractManager'
@@ -31,10 +30,9 @@ function App() {
   const initDB = useDatabaseStore((s) => s.initialize)
   const navigate = useNavigate()
   const location = useLocation()
-  const [editorOpen, setEditorOpen] = useState(false)
-  const [editorInitialTab, setEditorInitialTab] = useState<'tools' | 'stations' | 'points'>('tools')
   const baseMapVisible = useMapStore((s) => s.layerVisibility.baseMap)
   const baseMapSource = useMapStore((s) => s.baseMapSource)
+  const baseMapOpacity = useMapStore((s) => s.layerOpacity.baseMap ?? 1)
 
   const role = useAuthStore((s) => s.role)
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
@@ -127,8 +125,8 @@ function App() {
            case 'e':
             if (!isAdmin) break
             e.preventDefault()
-            setEditorOpen(v => !v)
-            if (!editorOpen) setEditorInitialTab('tools')
+            navigate('/')
+            useUIStore.getState().openEditor()
             break
 
         }
@@ -139,7 +137,7 @@ function App() {
     }
     window.addEventListener('keydown', handleKey)
     return () => window.removeEventListener('keydown', handleKey)
-  }, [editorOpen, isAdmin, isDriver, navigate, location.pathname])
+  }, [isAdmin, isDriver, navigate, location.pathname])
 
 
 
@@ -149,18 +147,17 @@ function App() {
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', width: '100vw', overflow: 'hidden' }}>
-      {/* Row 1: App Header + Row 2: Toolbar */}
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100dvh', width: '100vw', overflow: 'hidden' }}>
       <AppToolbar
         onOpenDashboard={() => navigate('/dashboard')}
         onOpenReports={() => navigate('/reports')}
-        onOpenEditor={() => setEditorOpen(v => !v)}
       />
 
-      {/* Main content: Map + Sidebar — calc(100vh - 56px header - 52px toolbar) */}
-      <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
-        {/* Map */}
-        <div style={{ flex: 1, position: 'relative', minWidth: 400, background: 'var(--bg-dark)' }}>
+      {/* Workspace: sections rail + panel (reading start) | map */}
+      <div className="shell-body">
+        <Sidebar />
+
+        <main className="shell-map">
           <MapContainer
             center={GAZA_BOUNDS.center as [number, number]}
             zoom={12}
@@ -172,15 +169,15 @@ function App() {
               [GAZA_BOUNDS.south - 0.04, GAZA_BOUNDS.west - 0.04],
               [GAZA_BOUNDS.north + 0.04, GAZA_BOUNDS.east + 0.04],
             ]}
-            maxBoundsViscosity={1.0}
+            maxBoundsViscosity={0.7}
             style={{ width: '100%', height: '100%' }}
           >
             <MapSetup />
             {isAdmin && <MapClickHandler />}
-            <ZoomControl position="topleft" />
 
             {baseMapVisible && (
               <TileLayer
+                opacity={baseMapOpacity}
                 url={baseMapSource === 'offline' 
                   ? "/tiles/osm/{z}/{x}/{y}.webp" 
                   : "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"}
@@ -190,10 +187,10 @@ function App() {
               />
             )}
 
-            <BufferZoneLayer />
-            <GovernoratesLayer />
-            <NeighborhoodsLayer />
-            <StreetsLayer />
+            <OpacityPane layer="bufferZone" zIndex={350}><BufferZoneLayer /></OpacityPane>
+            <OpacityPane layer="gov" zIndex={355}><GovernoratesLayer /></OpacityPane>
+            <OpacityPane layer="neigh" zIndex={360}><NeighborhoodsLayer /></OpacityPane>
+            <OpacityPane layer="streets" zIndex={365}><StreetsLayer /></OpacityPane>
             <StationsLayer />
             <PointsLayer />
             <RoutesLayer />
@@ -202,15 +199,9 @@ function App() {
             {isAdmin && <SpatialAnalysisControls />}
           </MapContainer>
 
-          {/* Editor Panel (admin only) */}
-          {isAdmin && editorOpen && <LayerEditorPanel onClose={() => setEditorOpen(false)} initialTab={editorInitialTab} />}
-
-          {/* Simulation controls */}
-          <SimulationPanel />
-        </div>
-
-        {/* Sidebar */}
-        <Sidebar />
+          {/* Drivers and NGOs have no analysis tools: base controls only */}
+          {!isAdmin && <div className="map-tools"><MapBaseControls /></div>}
+        </main>
       </div>
 
       {/* Toast Notifications */}

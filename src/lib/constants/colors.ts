@@ -6,10 +6,10 @@
 /** Application color palette */
 export const COLORS = {
   // Core semantic
-  station: '#6B4C9A',
-  supplied: '#00875A',
-  warning: '#D97706',
-  critical: '#C41E3A',
+  station: '#0369A1',            // محطة — أزرق مائي
+  supplied: '#2D6A4F',           // مُزوَّد — أخضر
+  warning: '#B7791F',            // تحذير — كهرماني
+  critical: '#9B2226',           // حرج — أحمر
 
   // GIS Layers
   gov: '#673AB7',
@@ -23,10 +23,10 @@ export const COLORS = {
   street: '#37474F',
   streetLight: '#78909C',
 
-  // Route Colors (high contrast neon)
+  // Route Colors — saturated cool hues that stand off the base map,
+  // kept clear of the status red / amber / green
   route: [
-    '#00FFFF', '#FF00FF', '#FFFF00', '#00FF00', '#FF4500',
-    '#1E90FF', '#FF1493', '#ADFF2F', '#FFD700', '#7FFF00',
+    '#1D4ED8', '#0E7490', '#7E22CE', '#BE185D', '#1E293B', '#0369A1', '#6D28D9',
   ],
 } as const
 
@@ -51,7 +51,7 @@ export const TYPE_LABELS: Record<string, string> = {
 
 /** Exclusion zone types */
 export const ZONE_TYPES = {
-  danger: { name: 'منطقة خطرة', color: '#C41E3A', icon: '!' },
+  danger: { name: 'منطقة خطرة', label: 'خطر', color: '#9B2226', icon: '' },
 } as const
 
 /** Status labels (Arabic) */
@@ -63,9 +63,9 @@ export const STATUS_LABELS: Record<string, string> = {
 
 /** Reservation status labels and colors (Plan 3) */
 export const RESERVATION_STATUS = {
-  available:  { name: 'متاح', color: '#6B7280', icon: '○' },
-  reserved:   { name: 'محجوز', color: '#F59E0B', icon: '🔒' },
-  in_transit: { name: 'في الطريق', color: '#3B82F6', icon: '🚛' },
-  delivered:  { name: 'تم التوصيل', color: '#10B981', icon: '📦' },
-  verified:   { name: 'مُؤكّد', color: '#059669', icon: '✅' },
+  available:  { name: 'متاح', color: '#6B7280', icon: '' },
+  reserved:   { name: 'محجوز', color: '#F59E0B', icon: '' },
+  in_transit: { name: 'في الطريق', color: '#3B82F6', icon: '' },
+  delivered:  { name: 'تم التسليم', color: '#10B981', icon: '' },
+  verified:   { name: 'مُؤكّد', color: '#059669', icon: '' },
 } as const

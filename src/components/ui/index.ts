@@ -1,2 +1,3 @@
 export { ToastContainer } from './ToastContainer'
-export { SimulationPanel } from './SimulationPanel'
+export { SimulationControls } from './SimulationPanel'
+export { MapBaseControls } from './MapLegend'

@@ -24,7 +24,6 @@ export function MapClickHandler() {
   const addPoint = useDataStore((s) => s.addPoint)
   const addExclusionZone = useDataStore((s) => s.addExclusionZone)
   const addNotification = useUIStore((s) => s.addNotification)
-  const setActivePanel = useUIStore((s) => s.setActivePanel)
   
   const mapStore = useMapStore()
 
@@ -34,16 +33,31 @@ export function MapClickHandler() {
   useEffect(() => {
     const map = mapStore.map
     if (!map) return
+    // Placement modes: "+" cursor on the whole map; rectangle drawing also locks panning
+    const container = map.getContainer()
+    container.classList.toggle('map-placing', !!mode)
     if (mode === 'zone_rect') {
       map.dragging.disable()
-      map.getContainer().style.cursor = 'crosshair'
     } else {
       map.dragging.enable()
-      map.getContainer().style.cursor = ''
       setDrawStart(null)
       setDrawCurrent(null)
     }
+    return () => container.classList.remove('map-placing')
   }, [mode, mapStore.map])
+
+  // Placement stays on for repeated additions; Esc ends it
+  useEffect(() => {
+    if (!mode) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.stopImmediatePropagation()
+      setMode(null)
+      useMapStore.getState().setEditorMode(false)
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [mode, setMode])
 
   useMapEvents({
     mousedown(e) {
@@ -88,8 +102,7 @@ export function MapClickHandler() {
           }
           addExclusionZone(zone)
           useMapStore.getState().setLayerVisibility('exclusionZones', true)
-          addNotification(`تمت إضافة منطقة استبعاد جديدة`, 'success')
-          setActivePanel('constraints')
+          addNotification(`تمت الإضافة: ${zone.name}`, 'success')
         }
         setDrawStart(null)
         setDrawCurrent(null)
@@ -127,8 +140,7 @@ export function MapClickHandler() {
           trucks: 0,
         }
         addStation(station)
-        addNotification(`تمت إضافة "${station.name}" في ${gov}`, 'success')
-        setActivePanel('supply')
+        addNotification(`تمت الإضافة: ${station.name} · ${gov}`, 'success')
       } else if (mode === 'point') {
         const point = {
           id: `pt_${Date.now()}`,
@@ -162,8 +174,7 @@ export function MapClickHandler() {
         }
 
         addPoint(point)
-        addNotification(`تمت إضافة "${point.name}" في ${gov}`, 'success')
-        setActivePanel('demand')
+        addNotification(`تمت الإضافة: ${point.name} · ${gov}`, 'success')
       } else if (mode === 'zone_street') {
         addNotification('يرجى النقر على الشارع المحدد ليتم إغلاقه', 'info')
       }

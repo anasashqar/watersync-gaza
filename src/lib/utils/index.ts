@@ -6,9 +6,9 @@
 /** Get status color from COLORS map */
 export function getStatusColor(status: string): string {
   const statusColors: Record<string, string> = {
-    supplied: '#00875A',
-    warning: '#D97706',
-    critical: '#C41E3A',
+    supplied: '#2D6A4F',
+    warning: '#B7791F',
+    critical: '#9B2226',
   }
   return statusColors[status] || statusColors.critical
 }

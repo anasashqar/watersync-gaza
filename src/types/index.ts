@@ -256,7 +256,7 @@ export interface GeoJSONFeature {
 // ============================================
 
 /** Sidebar panel name */
-export type SidebarPanel = 'supply' | 'demand' | 'trips' | 'constraints'
+export type SidebarPanel = 'supply' | 'demand' | 'trips' | 'constraints' | 'layers' | 'editor'
 
 /** Interaction mode on the map */
 export type MapMode = 'station' | 'point' | 'zone_rect' | 'zone_street' | null

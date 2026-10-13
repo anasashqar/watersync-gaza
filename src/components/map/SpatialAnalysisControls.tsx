@@ -1,12 +1,12 @@
-import { useState, useMemo } from 'react'
-import { Cpu, Box, Map as MapIcon, X, Trophy, Zap, Eye, CheckCircle2, LocateFixed } from 'lucide-react'
+import { useState, useMemo, useEffect, useRef } from 'react'
+import { X, Trophy, Zap, Eye, CheckCircle2, ScanSearch, Sparkles } from 'lucide-react'
 import { LayerGroup, Circle, Marker, Popup, Polyline } from 'react-leaflet'
 import L from 'leaflet'
 import { useDataStore } from '@/stores/useDataStore'
 import { useUIStore } from '@/stores/useUIStore'
 import { useMapStore } from '@/stores/useMapStore'
 import { createIcon } from './MapIcons'
-import { GAZA_BOUNDS } from '@/lib/constants/geography'
+import { MapBaseControls, type MapMenu } from '@/components/ui/MapLegend'
 import { snapToNearestStreetSegment } from '@/lib/engine/routing'
 import { pointInGeoJSONGeometry } from '@/lib/spatial'
 
@@ -28,6 +28,7 @@ export function SpatialAnalysisControls() {
   const [showCoverage, setShowCoverage] = useState(false)
   const [showAnalysis, setShowAnalysis] = useState(false)
   const [showAi, setShowAi] = useState(false)
+  const [menu, setMenu] = useState<MapMenu>(null)
   const [aiSuggestions, setAiSuggestions] = useState<{lat: number, lng: number, score: number, coverage: number}[]>([])
 
   const addNotification = useUIStore((s) => s.addNotification)
@@ -37,6 +38,14 @@ export function SpatialAnalysisControls() {
   const graph = useMapStore((s) => s.graph)
   const bufferZoneFeature = useMapStore((s) => s.bufferZoneFeature)
   const map = useMapStore((s) => s.map)
+
+  // The toolbar lives inside the Leaflet container: keep its clicks/wheel off the map
+  const toolsRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!toolsRef.current) return
+    L.DomEvent.disableClickPropagation(toolsRef.current)
+    L.DomEvent.disableScrollPropagation(toolsRef.current)
+  }, [])
   
   // 1. Coverage Arrays (Buffers)
   const coverageBuffers = useMemo(() => {
@@ -50,7 +59,7 @@ export function SpatialAnalysisControls() {
   // 2. Spatial Analysis (Spider links to nearest station)
   const spatialLinks = useMemo(() => {
     if (!showAnalysis || stations.length === 0 || points.length === 0) return []
-    const links: { point: typeof points[0]; station: typeof stations[0] }[] = []
+    const links: { point: typeof points[0]; station: typeof stations[0]; stationIdx: number }[] = []
 
     points.forEach(p => {
       // Exclude points inside yellow line
@@ -60,22 +69,25 @@ export function SpatialAnalysisControls() {
 
       let minDist = Infinity
       let nearestSt: typeof stations[0] | null = null
+      let nearestIdx = 0
       
-      stations.forEach(st => {
+      stations.forEach((st, idx) => {
         const d = haversine(p.lat, p.lng, st.lat, st.lng)
         if (d < minDist) {
           minDist = d
           nearestSt = st
+          nearestIdx = idx
         }
       })
 
       // Only show links that satisfy the 3km coverage constraint
       if (nearestSt && minDist <= 3.0) {
-        links.push({ point: p, station: nearestSt })
+        links.push({ point: p, station: nearestSt, stationIdx: nearestIdx })
       }
     })
     return links
   }, [showAnalysis, stations, points, bufferZoneFeature])
+
 
   // 3. AI Prediction Logic
   const runAiPrediction = () => {
@@ -86,11 +98,11 @@ export function SpatialAnalysisControls() {
     }
 
     if (points.length < 2) {
-      addNotification('يرجى إضافة نقاط توزيع أولاً لإجراء التوقع', 'warning')
+      addNotification('أضف نقاط توزيع أولاً', 'warning')
       return
     }
 
-    addNotification('جاري تحليل مواقع الطلب لاقتراح محطات...', 'info')
+    addNotification('جاري تحليل النقاط لاقتراح محطة...', 'info')
     
     // Quick pseudo-kmeans / centroid algorithm
     const suggestions: {lat: number, lng: number, score: number, coverage: number}[] = []
@@ -148,7 +160,7 @@ export function SpatialAnalysisControls() {
           }
         }
 
-        // التحقق من وجود الموقع داخل حي (منع المقترحات خارج الحدود)
+        // التحقق من وجود النقطة داخل حي (منع المقترحات خارج الحدود)
         const findNeigh = useMapStore.getState().findNeighborhood;
         if (findNeigh && !findNeigh(finalLat, finalLng)) {
           return; // Skip this suggestion if outside neighborhoods
@@ -176,12 +188,12 @@ export function SpatialAnalysisControls() {
     setShowAi(true)
     if (suggestions.length > 0) {
       const msg = suggestions.length > 1 
-        ? `تم إيجاد ${suggestions.length} مواقع مقترحة حسب أولوية الكثافة والاحتياج!` 
-        : `تم إيجاد موقع مقترح وملائم لطبقة الطرق!`;
+        ? `تم اقتراح ${suggestions.length} نقاط مناسبة` 
+        : `تم اقتراح نقطة مناسب`;
       addNotification(msg, 'success')
       if (map) map.flyTo([suggestions[0].lat, suggestions[0].lng], 15, { animate: true, duration: 1.5 })
     } else {
-      addNotification(`التغطية الحالية ممتازة، لا حاجة لمحطات جديدة.`, 'success')
+      addNotification('التغطية كافية. لا حاجة لمحطة جديدة.', 'info')
     }
   }
 
@@ -194,7 +206,7 @@ export function SpatialAnalysisControls() {
 
     addStation({
       id: `st_ai_${Date.now()}`,
-      name: `محطة مقترحة (AI)`,
+      name: `محطة مقترحة`,
       lat: sug.lat,
       lng: sug.lng,
       institutions: [],
@@ -205,7 +217,7 @@ export function SpatialAnalysisControls() {
       neighborhood: neigh,
       trucks: 0
     })
-    addNotification('تم اعتماد وإنشاء المحطة المقترحة في ' + neigh, 'success')
+    addNotification(`تم اعتماد المحطة في ${neigh}`, 'success')
     setShowAi(false)
     setAiSuggestions([])
   }
@@ -218,104 +230,63 @@ export function SpatialAnalysisControls() {
 
   return (
     <>
-      {/* 1. Left Vertical Action Toolbar (like Leaflet Zoom controls) */}
-      <div style={{
-        position: 'absolute', top: 90, left: 10, zIndex: 1000,
-        display: 'flex', flexDirection: 'column', gap: 8
-      }}>
-        {/* Coverage Button */}
-        <div style={{ position: 'relative' }}>
-          <button
-            onClick={() => {
-              setShowCoverage(!showCoverage);
-              if (!showCoverage) addNotification('عرض التغطية المكانية للمحطات...', 'info');
-            }}
-            title="نطاقات التغطية"
-            style={{
-              width: 36, height: 36, borderRadius: 8,
-              border: `1.5px solid ${showCoverage ? 'rgba(16, 185, 129, 0.8)' : 'rgba(16, 185, 129, 0.4)'}`,
-              background: showCoverage ? 'rgba(16, 185, 129, 0.2)' : 'var(--bg-card, #ffffff)',
-              color: 'rgb(16, 185, 129)', display: 'flex', alignItems: 'center', justifyContent: 'center',
-              cursor: 'pointer', transition: 'all 0.2s',
-              boxShadow: '0 2px 6px rgba(0,0,0,0.1)'
-            }}
-          >
-            <MapIcon size={18} strokeWidth={2.5} />
-          </button>
-        </div>
-
-        {/* Spatial Analysis Button (Spider links) */}
+      {/* 1. Map tools: analysis menu + base controls, one menu open at a time */}
+      <div className="map-tools" ref={toolsRef}>
         <button
-          onClick={() => {
-            setShowAnalysis(!showAnalysis);
-            if (!showAnalysis) addNotification('إظهار التحليل المكاني للارتباطات...', 'info');
-          }}
-          title="تحليل مكاني حول التبعية"
-          style={{
-            width: 36, height: 36, borderRadius: 8,
-            border: `1.5px solid ${showAnalysis ? 'rgba(100, 116, 139, 0.8)' : 'rgba(100, 116, 139, 0.4)'}`,
-            background: showAnalysis ? 'rgba(100, 116, 139, 0.2)' : 'var(--bg-card, #ffffff)',
-            color: 'rgb(71, 85, 105)', display: 'flex', alignItems: 'center', justifyContent: 'center',
-            cursor: 'pointer', transition: 'all 0.2s',
-            boxShadow: '0 2px 6px rgba(0,0,0,0.1)'
-          }}
+          className="map-tool"
+          data-tip="التحليل المكاني"
+          aria-label="التحليل المكاني"
+          aria-expanded={menu === 'analysis'}
+          aria-pressed={showCoverage || showAnalysis || showAi}
+          onClick={() => setMenu((m) => (m === 'analysis' ? null : 'analysis'))}
         >
-          <Box size={18} strokeWidth={2.5} />
+          <ScanSearch size={17} strokeWidth={2} />
         </button>
+        <div className="map-tools-sep" />
+        <MapBaseControls menu={menu} onMenu={setMenu} />
 
-        {/* AI Prediction Button */}
-        <button
-          onClick={runAiPrediction}
-          title="توقع مكان أفضل محطة جديدة"
-          style={{
-            width: 36, height: 36, borderRadius: 8,
-            border: `1.5px solid ${showAi ? 'rgba(139, 92, 246, 0.8)' : 'rgba(139, 92, 246, 0.4)'}`,
-            background: showAi ? 'rgba(139, 92, 246, 0.2)' : 'var(--bg-card, #ffffff)',
-            color: 'rgb(139, 92, 246)', display: 'flex', alignItems: 'center', justifyContent: 'center',
-            cursor: 'pointer', transition: 'all 0.2s',
-            boxShadow: '0 2px 6px rgba(0,0,0,0.1)'
-          }}
-        >
-          <Cpu size={18} strokeWidth={2.5} />
-        </button>
-
-        <div style={{ width: '100%', height: 1, background: 'var(--glass-border)', margin: '4px 0' }} />
-
-        {/* Recenter Map Button */}
-        <button
-          onClick={() => {
-            if (map) {
-              map.flyTo(GAZA_BOUNDS.center as L.LatLngExpression, 12, { animate: true, duration: 1.5 });
-              addNotification('تم إعادة تعيين مركز الخريطة', 'info');
-            }
-          }}
-          title="إعادة تعيين مركز الخريطة"
-          style={{
-            width: 36, height: 36, borderRadius: 8,
-            border: '1.5px solid rgba(100, 116, 139, 0.4)',
-            background: 'var(--bg-card, #ffffff)',
-            color: 'rgb(71, 85, 105)', display: 'flex', alignItems: 'center', justifyContent: 'center',
-            cursor: 'pointer', transition: 'all 0.2s',
-            boxShadow: '0 2px 6px rgba(0,0,0,0.1)'
-          }}
-        >
-          <LocateFixed size={18} strokeWidth={2.5} />
-        </button>
+        {menu === 'analysis' && (
+          <div className="map-menu map-float" role="dialog" aria-label="التحليل المكاني">
+            <div className="map-menu-head">
+              التحليل المكاني
+              <button className="map-menu-close" onClick={() => setMenu(null)} aria-label="إغلاق"><X size={14} /></button>
+            </div>
+            <MenuToggle
+              checked={showCoverage}
+              onChange={() => setShowCoverage(!showCoverage)}
+              title="نطاقات التغطية"
+              desc="المدى الذي يخدمه كل محطة"
+            />
+            <MenuToggle
+              checked={showAnalysis}
+              onChange={() => setShowAnalysis(!showAnalysis)}
+              title="ربط النقاط بالمحطات"
+              desc="خط من كل محطة إلى النقاط التي يخدمها"
+            />
+            <button className="map-menu-action" onClick={() => { runAiPrediction(); setMenu(null) }}>
+              <Sparkles size={15} />
+              <span>
+                <strong>{showAi ? 'إخفاء المقترحات' : 'اقتراح نقطة محطة جديدة'}</strong>
+                <small>حسب كثافة الطلب والنقاط غير المغطاة</small>
+              </span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* 2. Floating AI Results Card - Redesigned to match System UI */}
       {showAi && aiSuggestions.length > 0 && (
         <div style={{
-          position: 'absolute', top: 24, left: 60, zIndex: 1000,
+          position: 'absolute', bottom: 12, left: 56, zIndex: 1000, maxHeight: 'calc(100% - 110px)',
           width: 350, 
           background: 'var(--bg-card, #ffffff)', 
           backdropFilter: 'blur(12px)',
-          borderRadius: 12, 
+          borderRadius: 'var(--radius-md)', 
           border: '1px solid var(--border, rgba(0, 0, 0, 0.1))',
           boxShadow: '0 10px 40px rgba(0, 0, 0, 0.15)', 
           display: 'flex', flexDirection: 'column',
           animation: 'fadeIn 0.3s ease',
-          overflow: 'hidden'
+          overflow: 'hidden auto'
         }}>
           {/* Main header block */}
           <div style={{
@@ -330,20 +301,20 @@ export function SpatialAnalysisControls() {
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <div style={{
                 background: 'rgba(139, 92, 246, 0.15)', padding: '8px',
-                borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center'
+                borderRadius: 'var(--radius-sm)', display: 'flex', alignItems: 'center', justifyContent: 'center'
               }}>
-                <Cpu size={18} color="#8b5cf6" />
+                <Sparkles size={18} color="#8b5cf6" />
               </div>
               <div>
-                <h3 style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-main, #1e293b)', fontWeight: 700 }}>التحليل المكاني للشبكة</h3>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted, #64748b)', marginTop: 2 }}>اقتراح موضع محطة جديدة</div>
+                <h3 style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-main, #1e293b)', fontWeight: 700 }}>اقتراح محطة جديدة</h3>
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted, #64748b)', marginTop: 2 }}>تحليل الطلب والتوزيع</div>
               </div>
             </div>
             <button
               onClick={() => { setShowAi(false); setAiSuggestions([]) }}
               style={{
                 background: 'transparent', border: 'none', 
-                color: 'var(--text-muted, #64748b)', width: 28, height: 28, borderRadius: '6px',
+                color: 'var(--text-muted, #64748b)', width: 28, height: 28, borderRadius: 'var(--radius-sm)',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 cursor: 'pointer', transition: 'all 0.2s'
               }}
@@ -358,16 +329,16 @@ export function SpatialAnalysisControls() {
             <div style={{ 
               fontSize: '0.8rem', color: 'var(--text-muted, #64748b)', 
               lineHeight: 1.6, background: 'var(--bg-dark, #f1f5f9)',
-              padding: '12px 14px', borderRadius: '8px', border: '1px dashed var(--border, rgba(0,0,0,0.1))'
+              padding: '12px 14px', borderRadius: 'var(--radius-sm)', border: '1px dashed var(--border, rgba(0,0,0,0.1))'
             }}>
-              تمت مطابقة التوزيع الجغرافي للعجز الحالي، وجرى توجيه الإحداثيات لتنطبق تماماً مع <b style={{color: 'var(--text-main, #334155)'}}>شبكة الشوارع المتاحة</b> بعيداً عن <b style={{color: 'var(--text-main, #334155)'}}>المناطق العازلة</b>.
+              اقتراح محطة بناءً على كثافة الطلب والطرق ومناطق الخطر.
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               {aiSuggestions.map((sug, idx) => (
                 <div key={idx} style={{
                   border: idx === 0 ? '1px solid rgba(139, 92, 246, 0.4)' : '1px solid var(--border, rgba(0, 0, 0, 0.05))',
-                  borderRadius: 10, padding: 16, 
+                  borderRadius: 'var(--radius-md)', padding: 16, 
                   background: idx === 0 ? 'rgba(139, 92, 246, 0.03)' : 'var(--bg-elevated, #ffffff)',
                   position: 'relative', overflow: 'hidden',
                   transition: 'transform 0.2s',
@@ -388,7 +359,7 @@ export function SpatialAnalysisControls() {
                       {idx === 0 ? 'الخيار الأفضل' : `اقتراح بديل ${idx}`}
                     </div>
                     <div style={{ 
-                      padding: '4px 10px', borderRadius: 20, fontSize: '0.75rem', fontWeight: 700,
+                      padding: '4px 10px', borderRadius: 'var(--radius-pill)', fontSize: '0.75rem', fontWeight: 700,
                       background: 'rgba(16, 185, 129, 0.1)', color: '#059669', 
                       display: 'flex', alignItems: 'center', gap: 6,
                       border: '1px solid rgba(16, 185, 129, 0.2)'
@@ -399,10 +370,10 @@ export function SpatialAnalysisControls() {
 
                   <div style={{ 
                     display: 'flex', alignItems: 'center', justifyContent: 'space-between', 
-                    background: 'var(--bg-dark, #f8fafc)', padding: '10px 14px', borderRadius: '8px',
+                    background: 'var(--bg-dark, #f8fafc)', padding: '10px 14px', borderRadius: 'var(--radius-sm)',
                     marginBottom: 16, border: '1px solid var(--border, rgba(0, 0, 0, 0.05))'
                   }}>
-                    <span style={{ fontSize: '0.8rem', color: 'var(--text-muted, #64748b)', fontWeight: 600 }}>الاستيعاب المحتمل</span>
+                    <span style={{ fontSize: '0.8rem', color: 'var(--text-muted, #64748b)', fontWeight: 600 }}>الاستيعاب</span>
                     <span style={{ fontSize: '0.9rem', color: '#10b981', fontWeight: 800 }}>{sug.coverage} <span style={{fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted, #94a3b8)'}}>نقطة</span></span>
                   </div>
 
@@ -412,7 +383,7 @@ export function SpatialAnalysisControls() {
                       style={{
                         flex: 1, padding: '10px', background: 'var(--bg-dark, #f1f5f9)', 
                         color: 'var(--text-main, #334155)',
-                        border: '1px solid var(--border, rgba(0, 0, 0, 0.1))', borderRadius: 8, fontSize: '0.8rem',
+                        border: '1px solid var(--border, rgba(0, 0, 0, 0.1))', borderRadius: 'var(--radius-sm)', fontSize: '0.8rem',
                         fontWeight: 600, cursor: 'pointer', transition: 'all 0.2s', 
                         display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 8
                       }}
@@ -425,7 +396,7 @@ export function SpatialAnalysisControls() {
                       onClick={() => handleAcceptAi(sug)}
                       style={{
                         flex: 1.5, padding: '10px', background: idx === 0 ? '#8b5cf6' : 'transparent', color: idx === 0 ? '#fff' : '#8b5cf6',
-                        border: idx === 0 ? '1px solid #7c3aed' : '1px solid rgba(139, 92, 246, 0.5)', borderRadius: 8, fontSize: '0.8rem',
+                        border: idx === 0 ? '1px solid #7c3aed' : '1px solid rgba(139, 92, 246, 0.5)', borderRadius: 'var(--radius-sm)', fontSize: '0.8rem',
                         fontWeight: 600, cursor: 'pointer', transition: 'all 0.2s', 
                         display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 8,
                         boxShadow: idx === 0 ? '0 4px 12px rgba(139, 92, 246, 0.3)' : 'none'
@@ -466,13 +437,17 @@ export function SpatialAnalysisControls() {
       ))}
 
       {/* 2. Spatial Analysis Links (Spider lines) */}
-      {showAnalysis && spatialLinks.map((link, i) => (
-        <Polyline 
-          key={"link-"+i} 
-          positions={[[link.point.lat, link.point.lng], [link.station.lat, link.station.lng]]} 
-          pathOptions={{ color: '#64748b', weight: 1.5, opacity: 0.6, dashArray: '4,4' }} 
-        />
-      ))}
+      {showAnalysis && spatialLinks.map((link, i) => {
+        const linkColor = COLORS[link.stationIdx % COLORS.length]
+        return (
+          <Polyline
+            key={"link-"+i}
+            positions={[[link.point.lat, link.point.lng], [link.station.lat, link.station.lng]]}
+            pathOptions={{ color: linkColor, weight: 2.5, opacity: 0.85, dashArray: '6,3' }}
+          />
+        )
+      })}
+
 
       {/* 3. AI Prediction Markers */}
       {showAi && aiSuggestions.map((sug, i) => (
@@ -482,12 +457,25 @@ export function SpatialAnalysisControls() {
             {/* Kept popup as fallback, but UI card handles actions now */}
             <Popup>
               <div style={{ textAlign: 'right', direction: 'rtl' }}>
-                <h4 style={{ margin: '0 0 4px 0', color: '#8b5cf6' }}>الموقع المقترح</h4>
+                <h4 style={{ margin: '0 0 4px 0', color: '#8b5cf6' }}>محطة مقترحة</h4>
               </div>
             </Popup>
           </Marker>
         </LayerGroup>
       ))}
     </>
+  )
+}
+
+/** Labelled switch row for the analysis menu */
+function MenuToggle({ checked, onChange, title, desc }: { checked: boolean; onChange: () => void; title: string; desc: string }) {
+  return (
+    <label className="map-menu-toggle">
+      <span>
+        <strong>{title}</strong>
+        <small>{desc}</small>
+      </span>
+      <input type="checkbox" role="switch" checked={checked} onChange={onChange} />
+    </label>
   )
 }

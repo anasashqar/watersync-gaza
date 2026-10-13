@@ -23,6 +23,7 @@ export function StationsLayer() {
   const isNGO = role === 'ngo'
   const currentNGO = useMemo(() => institutions.find(i => i.id === institutionId), [institutions, institutionId])
   const visible = useMapStore((s) => s.layerVisibility.stations)
+  const showLabels = useMapStore((s) => s.showLabels)
   const editorMode = useMapStore((s) => s.editorMode)
   const findGovernorate = useMapStore((s) => s.findGovernorate)
   const findNeighborhood = useMapStore((s) => s.findNeighborhood)
@@ -36,7 +37,7 @@ export function StationsLayer() {
     const neigh = findNeighborhood(pos.lat, pos.lng)
     
     if (!neigh) {
-      addNotification('لا يمكن نقل المحطة خارج حدود الأحياء المعتمدة', 'warning')
+      addNotification('لا يمكن نقل المحطة خارج الأحياء.', 'warning')
       const original = stations.find(s => s.id === stationId)
       if (original) {
         marker.setLatLng([original.lat, original.lng])
@@ -70,28 +71,28 @@ export function StationsLayer() {
             dragend: (e) => handleDragEnd(station.id, e),
           } : undefined}
         >
-          <Tooltip direction="top" offset={[0, -12]}>
+          {showLabels && (<Tooltip direction="top" offset={[0, -12]}>
             {station.name}
-          </Tooltip>
+          </Tooltip>)}
           <Popup maxWidth={300}>
             <div style={{ direction: 'rtl', fontFamily: 'var(--font-sans)' }}>
               <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--color-primary)', marginBottom: 8 }}>
-                ◉ {station.name}
+                {station.name}
               </div>
               <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: 4 }}>
-                ⌖ {station.governorate || 'غير محدد'} - {station.neighborhood || 'غير محدد'}
+                {station.governorate || 'غير محدد'} - {station.neighborhood || 'غير محدد'}
               </div>
               <div style={{ fontSize: '0.8rem', marginBottom: 2 }}>
-                ▸ {isNGO && institutionId 
+                {isNGO && institutionId 
                   ? `${station.institutions.find((i: any) => i.id === institutionId)?.trucks || 0} شاحنة (تعاقدي)`
                   : `${station.trucks || 0} شاحنة`}
               </div>
               <div style={{ fontSize: '0.8rem', marginBottom: 2 }}>
-                ▸ السعة: {(station.dailyCapacity || 0).toLocaleString()} لتر
+                السعة: {(station.dailyCapacity || 0).toLocaleString('en-US')} لتر
               </div>
               {!isNGO && (
                 <div style={{ fontSize: '0.8rem' }}>
-                  ▸ المؤسسات: {station.institutions?.length || 0}
+                  المؤسسات: {station.institutions?.length || 0}
                 </div>
               )}
               
@@ -106,7 +107,7 @@ export function StationsLayer() {
                         background: 'var(--bg-elevated)',
                         color: 'var(--success)',
                         border: '1px solid var(--success)',
-                        borderRadius: '6px',
+                        borderRadius: 'var(--radius-sm)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -129,7 +130,7 @@ export function StationsLayer() {
                         background: 'var(--primary)',
                         color: 'white',
                         border: 'none',
-                        borderRadius: '6px',
+                        borderRadius: 'var(--radius-sm)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',

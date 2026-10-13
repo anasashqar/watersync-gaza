@@ -1,54 +1,22 @@
 /**
- * WaterSync — Stations Panel (Supply Tab) — عرض فقط
- * العرض والمراقبة + إدارة المؤسسات/الجهات الإغاثية كتعاقدات
+ * WaterSync — Collection Hubs Panel (Supply Tab) — عرض فقط
+ * محطات تعبئة المياه
  * أزرار التحرير والحذف تُحال للمحرر (LayerEditorPanel)
  */
 import { useState } from "react";
 import { useDataStore } from "@/stores/useDataStore";
 import { useMapStore } from "@/stores/useMapStore";
 import { useAuthStore } from "@/stores/useAuthStore";
-import { ChevronDown, ChevronRight, Navigation, Droplet, Users, Factory, Truck } from 'lucide-react';
-
-function StatBox({ value, label, color }: { value: number | string; label: string; color: string }) {
-  return (
-    <div style={{
-      display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-      flex: 1, padding: '8px 4px',
-      background: 'var(--bg-dark, #f8fafc)', 
-      borderRight: '1px solid var(--border, #e2e8f0)',
-    }}>
-      <div style={{ fontSize: '1.1rem', fontWeight: 700, color, lineHeight: 1 }}>{value}</div>
-      <div style={{ fontSize: '0.65rem', color: 'var(--text-muted, #64748b)', marginTop: 4, fontWeight: 600, textAlign: 'center' }}>{label}</div>
-    </div>
-  )
-}
-
-function SectionHeader({ title, icon: Icon, action }: { title: string, icon: any, action?: React.ReactNode }) {
-  return (
-    <div style={{
-      display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-      padding: '10px 16px',
-      background: 'var(--bg-dark, #f8fafc)',
-      borderBottom: '1px solid var(--border, #e2e8f0)',
-      borderTop: '1px solid var(--border, #e2e8f0)',
-      marginTop: -1, 
-    }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <Icon size={16} style={{ color: 'var(--primary-soft, #64748b)' }} strokeWidth={2} />
-        <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-main, #334155)' }}>
-          {title}
-        </span>
-      </div>
-      {action && action}
-    </div>
-  )
-}
+import { fmtNum } from "@/lib/metrics";
+import { ChevronDown, ChevronRight, Navigation, Truck, Users, Factory, Pencil } from 'lucide-react';
+import { useUIStore } from "@/stores/useUIStore";
 
 export function StationsPanel() {
   const allStations = useDataStore((s) => s.stations);
   const role = useAuthStore((s) => s.role);
   const institutionId = useAuthStore((s) => s.institutionId);
   const isNGO = role === 'ngo';
+  const openEditor = useUIStore((s) => s.openEditor);
   const map = useMapStore((s) => s.map);
 
   // NGO view: only show stations where this NGO has contracts
@@ -72,27 +40,15 @@ export function StationsPanel() {
   return (
     <div style={{
       display: 'flex', flexDirection: 'column',
-      height: '100%',
+      minHeight: '100%',
       background: 'var(--bg-elevated, #ffffff)',
       border: '1px solid var(--border, #e2e8f0)',
-      borderRadius: 8,
-      overflow: 'hidden',
+      borderRadius: 'var(--radius-sm)',
+      overflow: 'clip',
     }}>
       
-      {/* 4-Stat Row */}
-      <div style={{ display: 'flex', borderBottom: '1px solid var(--border, #e2e8f0)' }}>
-        <StatBox value={stations.length} label="المحطات" color="var(--primary, #2563eb)" />
-        <StatBox value={stations.reduce((s, st) => s + (isNGO && institutionId ? getVisibleInstitutions(st.institutions).reduce((sum: number, i: any) => sum + i.trucks, 0) : st.trucks), 0)} label="الشاحنات" color="var(--accent, #8b5cf6)" />
-        <StatBox value={isNGO ? stations.length : stations.reduce((s, st) => s + st.institutions.length, 0)} label={isNGO ? 'محطاتي' : 'المؤسسات'} color="var(--success, #10b981)" />
-        <div style={{ flex: 1 }}>
-          <StatBox value={stations.reduce((s, st) => s + (st.dailyCapacity/1000), 0).toFixed(0) + 'K'} label="السعة (لتر)" color="var(--info, #0ea5e9)" />
-        </div>
-      </div>
 
-      <SectionHeader 
-        title="محطات التعبئة (العرض)" 
-        icon={Factory}
-      />
+
 
       {/* List Container */}
       <div style={{ flex: 1, overflowY: 'auto', background: 'var(--bg-elevated, #fff)' }}>
@@ -102,8 +58,8 @@ export function StationsPanel() {
             padding: '48px 16px', color: 'var(--text-muted, #94a3b8)' 
           }}>
             <Factory size={36} strokeWidth={1} style={{ marginBottom: 12, opacity: 0.5 }} />
-            <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-main, #475569)' }}>لا توجد محطات بعد</span>
-            <span style={{ fontSize: '0.75rem', marginTop: 4, textAlign: 'center' }}>الرجاء إضافة محطات باستخدام أداة الإضافة على الخريطة</span>
+            <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-main, #475569)' }}>لا توجد محطات</span>
+            <span style={{ fontSize: '0.75rem', marginTop: 4, textAlign: 'center' }}>أضف محطة عبر المحرر</span>
           </div>
         ) : (
           stations.map((station) => {
@@ -137,8 +93,8 @@ export function StationsPanel() {
                   {/* Status Indicator (Fill circle) */}
                   <div style={{ 
                     width: 12, height: 12, borderRadius: '50%', flexShrink: 0,
-                    background: `conic-gradient(var(--primary, #2563eb) ${fillPct}%, var(--border, #e2e8f0) 0)` 
-                  }} title={`تم استهلاك ${fillPct}% من السعة`} />
+                    background: `conic-gradient(var(--primary, #22c55e) ${fillPct}%, var(--border, #e2e8f0) 0)` 
+                  }} title={`المخطط: ${fillPct}% من السعة اليومية`} />
                   
                   {/* Info Column */}
                   <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 }}>
@@ -151,15 +107,14 @@ export function StationsPanel() {
                       </span>
                     </div>
                     {/* Compact Subtitle */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.7rem', color: 'var(--text-muted, #64748b)', marginTop: 2 }}>
-                       <span style={{ display: 'flex', alignItems: 'center', gap: 2 }} title="السعة الإجمالية"><Droplet size={10} color="var(--info, #0ea5e9)"/> {station.dailyCapacity.toLocaleString()}</span>
-                       <span>•</span>
-                       <span style={{ display: 'flex', alignItems: 'center', gap: 2 }} title="الشاحنات">
-                         <Truck size={10}/> {isNGO && institutionId ? getVisibleInstitutions(station.institutions).reduce((s: number, i: any) => s + i.trucks, 0) : station.trucks} ش
-                         {!isNGO && <> ({station.institutions.length} م)</>}
-                       </span>
-                       <span>•</span>
-                       <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{station.governorate || 'غير محدد'}</span>
+                    <div className="tabular" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.7rem', color: 'var(--text-muted, #64748b)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden' }}>
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{station.governorate || 'غير محدد'}</span>
+                      <span aria-hidden>·</span>
+                      <span title="السعة اليومية">{fmtNum(station.dailyCapacity)} لتر/يوم</span>
+                      <span aria-hidden>·</span>
+                      <span style={{ display: 'flex', alignItems: 'center', gap: 3 }} title="الشاحنات المتعاقدة">
+                        <Truck size={11} /> {isNGO && institutionId ? getVisibleInstitutions(station.institutions).reduce((s: number, i: any) => s + i.trucks, 0) : station.trucks}
+                      </span>
                     </div>
                   </div>
 
@@ -169,9 +124,16 @@ export function StationsPanel() {
                       style={{
                         background: 'transparent', border: 'none', cursor: 'pointer', padding: '4px',
                         color: 'var(--text-muted, #94a3b8)'
-                      }} title="الذهاب على الخريطة">
+                      }} title="عرض">
                         <Navigation size={14} />
                     </button>
+                    {role === 'admin' && (
+                      <button onClick={(e) => { e.stopPropagation(); openEditor({ kind: 'station', id: station.id }); }}
+                        style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: '4px', color: 'var(--text-muted, #94a3b8)' }}
+                        title="تعديل" aria-label={`تعديل ${station.name}`}>
+                        <Pencil size={14} />
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -183,20 +145,19 @@ export function StationsPanel() {
                     borderTop: '1px solid var(--border, rgba(0,0,0,0.03))'
                   }}>
                     {/* Properties Grid */}
-                    <div style={{
-                      display: 'grid', gridTemplateColumns: '80px 1fr', gap: '4px 8px',
+                     <div style={{ display: 'grid', gridTemplateColumns: '80px 1fr', gap: '4px 8px',
                       fontSize: '0.75rem', marginBottom: 12, color: 'var(--text-main, #334155)'
                     }}>
-                      <div style={{ color: 'var(--text-muted, #64748b)' }}>السعة الإجمالية</div>
+                      <div style={{ color: 'var(--text-muted, #64748b)' }}>سعة المحطة</div>
                       <div style={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: 4 }}>
-                         {(station.dailyCapacity ?? 0).toLocaleString()} لتر
-                         <div style={{ flex: 1, height: 4, background: 'var(--border, #e2e8f0)', borderRadius: 2, marginLeft: 8, overflow: 'hidden' }}>
-                            <div style={{ height: '100%', width: `${fillPct}%`, background: 'var(--primary, #2563eb)' }}></div>
+                         {(station.dailyCapacity ?? 0).toLocaleString('en-US')} لتر/يوم
+                         <div style={{ flex: 1, height: 4, background: 'var(--border, #e2e8f0)', borderRadius: 'var(--radius-xs)', marginLeft: 8, overflow: 'hidden' }}>
+                            <div style={{ height: '100%', width: `${fillPct}%`, background: 'var(--primary, #22c55e)' }}></div>
                          </div>
                       </div>
                       
-                      <div style={{ color: 'var(--text-muted, #64748b)' }}>المستخدم</div>
-                      <div style={{ fontWeight: 500, color: 'var(--primary, #2563eb)' }}>{(station.usedCapacity ?? 0).toLocaleString()} لتر ({fillPct}%)</div>
+                      <div style={{ color: 'var(--text-muted, #64748b)' }}>تم التوزيع</div>
+                      <div style={{ fontWeight: 500, color: 'var(--primary, #22c55e)' }}>{(station.usedCapacity ?? 0).toLocaleString('en-US')} لتر ({fillPct}%)</div>
 
                       <div style={{ color: 'var(--text-muted, #64748b)' }}>المحافظة</div>
                       <div style={{ fontWeight: 500 }}>{station.governorate?.replace('_', ' ') || '-'}</div>
@@ -208,17 +169,17 @@ export function StationsPanel() {
                         borderBottom: '1px solid var(--border, #e2e8f0)', paddingBottom: 4, marginBottom: 8,
                         display: 'flex', alignItems: 'center', gap: 6
                     }}>
-                      <Users size={12} /> {isNGO ? 'تعاقداتي' : `المؤسسات الداعمة (${station.institutions.length})`}
+                      <Users size={12} /> {isNGO ? 'تعاقداتي' : `المؤسسات المتعاقدة (${station.institutions.length})`}
                     </div>
 
                     {getVisibleInstitutions(station.institutions).map((inst: any) => (
                       <div key={inst.id} style={{ 
                         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                         padding: '4px 8px', background: 'var(--bg-elevated, #fff)', 
-                        border: '1px solid var(--border, #e2e8f0)', borderRadius: 4, marginBottom: 4
+                        border: '1px solid var(--border, #e2e8f0)', borderRadius: 'var(--radius-sm)', marginBottom: 4
                       }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                          <div style={{ width: 8, height: 8, borderRadius: 2, background: inst.color }} />
+                          <div style={{ width: 8, height: 8, borderRadius: 'var(--radius-xs)', background: inst.color }} />
                           <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-main, #334155)' }}>{inst.name}</span>
                         </div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>

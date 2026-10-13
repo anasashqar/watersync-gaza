@@ -53,6 +53,18 @@ export interface CoreState {
   incrementDistribution: () => void
   _setActiveNGOFilter: (ngoId: string | null) => void
 
+  // Async CRUD — local persistence only; same contract as a remote-backed store
+  createStationAsync: (station: Station) => Promise<boolean>
+  updateStationAsync: (id: string, updates: Partial<Station>) => Promise<boolean>
+  deleteStationAsync: (id: string) => Promise<boolean>
+  createPointAsync: (point: Point) => Promise<boolean>
+  updatePointAsync: (id: string, updates: Partial<Point>) => Promise<boolean>
+  deletePointAsync: (id: string) => Promise<boolean>
+  createExclusionZoneAsync: (zone: ExclusionZone) => Promise<boolean>
+  deleteExclusionZoneAsync: (id: string) => Promise<boolean>
+  clearAllAsync: () => Promise<boolean>
+  bulkImportAsync: (stations: Station[], points: Point[]) => Promise<boolean>
+
   // Computed helpers
   getStationById: (id: string) => Station | undefined
   getPointById: (id: string) => Point | undefined

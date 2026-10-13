@@ -149,6 +149,18 @@ export const createCoreSlice: StateCreator<DataState, [], [], CoreState> = (set,
   incrementDistribution: () => set((s) => ({ distributionCount: s.distributionCount + 1 })),
   _setActiveNGOFilter: (ngoId) => set({ activeNGOFilter: ngoId }),
 
+  // Async CRUD — resolve once the local state is updated (persistence runs via syncMiddleware)
+  createStationAsync: async (station) => { get().addStation(station); return true },
+  updateStationAsync: async (id, updates) => { get().updateStation(id, updates); return true },
+  deleteStationAsync: async (id) => { get().removeStation(id); return true },
+  createPointAsync: async (point) => { get().addPoint(point); return true },
+  updatePointAsync: async (id, updates) => { get().updatePoint(id, updates); return true },
+  deletePointAsync: async (id) => { get().removePoint(id); return true },
+  createExclusionZoneAsync: async (zone) => { get().addExclusionZone(zone); return true },
+  deleteExclusionZoneAsync: async (id) => { get().removeExclusionZone(id); return true },
+  clearAllAsync: async () => { get().clearAll(); return true },
+  bulkImportAsync: async () => true,
+
   // Computed
   getStationById: (id) => get().stations.find((s) => s.id === id),
   getPointById: (id) => get().points.find((p) => p.id === id),

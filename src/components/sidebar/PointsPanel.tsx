@@ -1,57 +1,23 @@
 /**
- * WaterSync — Points Panel (Demand Tab) — عرض فقط
- * العرض والمراقبة + البحث والفلترة
+ * WaterSync — Distribution Points Panel (Demand Tab) — عرض فقط
+ * عرض ومراقبة نقاط التوزيع + البحث والفلترة
  * أزرار التحرير والحذف تُحال للمحرر (LayerEditorPanel)
  */
-import React, { useState, useMemo } from 'react'
+import { useState, useMemo } from 'react'
 import { useDataStore } from '@/stores/useDataStore'
 import { useMapStore } from '@/stores/useMapStore'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { getStatusColor } from '@/lib/utils'
 import { TYPE_LABELS } from '@/lib/constants/colors'
-import { ChevronDown, ChevronRight, MapPin, Navigation, Search, Filter, Droplet } from 'lucide-react'
-
-// Simple functional stat component
-function PtsStat({ value, label, color }: { value: number; label: string; color: string }) {
-  return (
-    <div style={{
-      display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-      flex: 1, padding: '8px 4px',
-      background: 'var(--bg-dark, #f8fafc)', 
-      borderRight: '1px solid var(--border, #e2e8f0)',
-    }}>
-      <div style={{ fontSize: '1.1rem', fontWeight: 700, color, lineHeight: 1 }}>{value}</div>
-      <div style={{ fontSize: '0.65rem', color: 'var(--text-muted, #64748b)', marginTop: 4, fontWeight: 600 }}>{label}</div>
-    </div>
-  )
-}
-
-function SectionHeader({ title, icon: Icon, action }: { title: string, icon: any, action?: React.ReactNode }) {
-  return (
-    <div style={{
-      display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-      padding: '10px 16px',
-      background: 'var(--bg-dark, #f8fafc)',
-      borderBottom: '1px solid var(--border, #e2e8f0)',
-      borderTop: '1px solid var(--border, #e2e8f0)',
-      marginTop: -1, // Collapse borders
-    }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <Icon size={16} style={{ color: 'var(--primary-soft, #64748b)' }} strokeWidth={2} />
-        <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-main, #334155)' }}>
-          {title}
-        </span>
-      </div>
-      {action && action}
-    </div>
-  )
-}
+import { ChevronDown, ChevronRight, MapPin, Navigation, Search, AlertTriangle, Pencil } from 'lucide-react'
+import { useUIStore } from '@/stores/useUIStore'
 
 export function PointsPanel() {
   const allPoints = useDataStore((s) => s.points)
   const map = useMapStore((s) => s.map)
   const role = useAuthStore((s) => s.role)
   const institutionId = useAuthStore((s) => s.institutionId)
+  const openEditor = useUIStore((s) => s.openEditor)
   const isNGO = role === 'ngo'
 
   // NGO view: only show points reserved by or visited by this institution
@@ -65,24 +31,17 @@ export function PointsPanel() {
 
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
-  const [filter, setFilter] = useState<'all' | 'critical'>('all')
 
   const flyTo = (lat: number, lng: number) => map?.flyTo([lat, lng], 16, { duration: 0.8 })
 
-  const supplied = points.filter((p) => p.status === 'supplied').length
-  const warning = points.filter((p) => p.status === 'warning').length
-  const critical = points.filter((p) => p.status === 'critical').length
-  const total = points.length
 
   const filteredPoints = points.filter((p) => {
-    if (filter === 'critical' && p.status !== 'critical') return false
     if (searchQuery && !p.name.includes(searchQuery)) return false
     return true
   })
 
-  // Status mapping for arabic
   const getStatusArabic = (status: string) => {
-    if (status === 'supplied') return 'مزوّد'
+    if (status === 'supplied') return 'تم التوزيع'
     if (status === 'warning') return 'تحذير'
     return 'حرج'
   }
@@ -90,28 +49,13 @@ export function PointsPanel() {
   return (
     <div style={{
       display: 'flex', flexDirection: 'column',
-      height: '100%',
+      minHeight: '100%',
       background: 'var(--bg-elevated, #ffffff)',
       border: '1px solid var(--border, #e2e8f0)',
-      borderRadius: 8,
-      overflow: 'hidden',
+      borderRadius: 'var(--radius-sm)',
+      overflow: 'clip',
     }}>
       
-      {/* 4-Stat Row */}
-      <div style={{ display: 'flex', borderBottom: '1px solid var(--border, #e2e8f0)' }}>
-        <PtsStat value={total} label="إجمالي" color="var(--text-main, #334155)" />
-        <PtsStat value={supplied} label="مزوّد" color="var(--success, #10b981)" />
-        <PtsStat value={warning} label="تحذير" color="var(--warning, #f59e0b)" />
-        <div style={{ flex: 1 }}> {/* To remove right border on last item */}
-          <PtsStat value={critical} label="حرج" color="var(--danger, #ef4444)" />
-        </div>
-      </div>
-
-      <SectionHeader 
-        title={isNGO ? 'نقاط التوزيع الخاصة بي' : 'نقاط التوزيع (الطلب)'} 
-        icon={MapPin}
-      />
-
       {/* Search and Filters Strip */}
       <div style={{ 
         display: 'flex', alignItems: 'center', gap: 8, 
@@ -122,41 +66,16 @@ export function PointsPanel() {
           <Search size={14} style={{ position: 'absolute', right: 8, top: 6, color: 'var(--text-muted, #94a3b8)' }} />
           <input
             type="text"
-            placeholder="بحث عن نقطة..."
+            placeholder="بحث..."
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
             style={{
-              width: '100%', padding: '4px 8px 4px 28px',
-              border: '1px solid var(--border, #cbd5e1)', borderRadius: 4,
+              width: '100%', padding: '4px 28px 4px 8px',
+              border: '1px solid var(--border, #cbd5e1)', borderRadius: 'var(--radius-sm)',
               fontSize: '0.75rem', outline: 'none', background: 'var(--bg-dark, #f8fafc)',
               color: 'var(--text-main, #1e293b)'
             }}
           />
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', border: '1px solid var(--border, #cbd5e1)', borderRadius: 4, overflow: 'hidden' }}>
-          <button
-            onClick={() => setFilter('all')}
-            style={{
-              padding: '4px 10px', fontSize: '0.7rem', border: 'none',
-              background: filter === 'all' ? 'var(--bg-dark, #e2e8f0)' : 'transparent',
-              color: filter === 'all' ? 'var(--text-main, #1e293b)' : 'var(--text-muted, #64748b)', 
-              cursor: 'pointer', fontWeight: filter === 'all' ? 600 : 500
-            }}
-          >
-            الكل
-          </button>
-          <button
-            onClick={() => setFilter('critical')}
-            style={{
-              padding: '4px 10px', fontSize: '0.7rem', border: 'none', borderRight: '1px solid var(--border, #cbd5e1)',
-              background: filter === 'critical' ? 'rgba(239, 68, 68, 0.1)' : 'transparent',
-              color: filter === 'critical' ? 'var(--danger, #ef4444)' : 'var(--text-muted, #64748b)', 
-              cursor: 'pointer', fontWeight: filter === 'critical' ? 600 : 500,
-              display: 'flex', alignItems: 'center', gap: 4
-            }}
-          >
-             حرج {filter === 'critical' && <Filter size={10} />}
-          </button>
         </div>
       </div>
 
@@ -169,7 +88,7 @@ export function PointsPanel() {
           }}>
             <MapPin size={36} strokeWidth={1} style={{ marginBottom: 12, opacity: 0.5 }} />
             <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-main, #475569)' }}>لا توجد نقاط توزيع</span>
-            <span style={{ fontSize: '0.75rem', marginTop: 4, textAlign: 'center' }}>الرجاء إضافة نقاط باستخدام أداة الإضافة على الخريطة</span>
+            <span style={{ fontSize: '0.75rem', marginTop: 4, textAlign: 'center' }}>أضف نقاط عبر المحرر</span>
           </div>
         ) : filteredPoints.length === 0 ? (
            <div style={{ padding: '24px 16px', textAlign: 'center', color: 'var(--text-muted, #94a3b8)', fontSize: '0.8rem' }}>
@@ -218,14 +137,16 @@ export function PointsPanel() {
                       </span>
                       <span style={{ 
                          fontSize: '0.65rem', color: 'var(--text-muted, #64748b)', background: 'var(--bg-dark, #e2e8f0)', 
-                         padding: '1px 4px', borderRadius: 3, flexShrink: 0 
+                         padding: '1px 4px', borderRadius: 'var(--radius-xs)', flexShrink: 0 
                       }}>
                         {TYPE_LABELS[point.type] || point.type}
                       </span>
                     </div>
                     {/* Compact Subtitle */}
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.7rem', color: 'var(--text-muted, #64748b)', marginTop: 2 }}>
-                       <span style={{ display: 'flex', alignItems: 'center', gap: 2 }}><Droplet size={10} color="var(--info, #0ea5e9)"/> {point.demand.toLocaleString()} لتر</span>
+                       <span style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                         <AlertTriangle size={10} color="var(--warning)"/> {point.demand.toLocaleString('en-US')} لتر
+                       </span>
                        <span>•</span>
                        <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{point.neighborhood?.replace('_', ' ') || 'غير محدد'}</span>
                     </div>
@@ -237,9 +158,16 @@ export function PointsPanel() {
                       style={{
                         background: 'transparent', border: 'none', cursor: 'pointer', padding: '4px',
                         color: 'var(--text-muted, #94a3b8)'
-                      }} title="الذهاب على الخريطة">
+                      }} title="عرض">
                         <Navigation size={14} />
                     </button>
+                    {role === 'admin' && (
+                      <button onClick={(e) => { e.stopPropagation(); openEditor({ kind: 'point', id: point.id }) }}
+                        style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: '4px', color: 'var(--text-muted, #94a3b8)' }}
+                        title="تعديل" aria-label={`تعديل ${point.name}`}>
+                        <Pencil size={14} />
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -255,19 +183,19 @@ export function PointsPanel() {
                       display: 'grid', gridTemplateColumns: '80px 1fr', gap: '4px 8px',
                       fontSize: '0.75rem', marginBottom: 12, color: 'var(--text-main, #334155)'
                     }}>
-                      <div style={{ color: 'var(--text-muted, #64748b)' }}>الكمية المطلوبة</div>
-                      <div style={{ fontWeight: 600 }}>{point.demand.toLocaleString()} لتر</div>
+                      <div style={{ color: 'var(--text-muted, #64748b)' }}>الكمية</div>
+                      <div style={{ fontWeight: 600 }}>{point.demand.toLocaleString('en-US')} لتر</div>
                       
-                      <div style={{ color: 'var(--text-muted, #64748b)' }}>المستفيدون</div>
-                      <div style={{ fontWeight: 500 }}>-</div>
+                      <div style={{ color: 'var(--text-muted, #64748b)' }}>السكان</div>
+                      <div style={{ fontWeight: 500 }}>{point.population?.toLocaleString('en-US') || '-'} نسمة</div>
                       
-                      <div style={{ color: 'var(--text-muted, #64748b)' }}>المنطقة / الحي</div>
+                      <div style={{ color: 'var(--text-muted, #64748b)' }}>الحي</div>
                       <div style={{ fontWeight: 500 }}>{point.neighborhood?.replace('_', ' ') || '-'}</div>
 
                       <div style={{ color: 'var(--text-muted, #64748b)' }}>المحافظة</div>
                       <div style={{ fontWeight: 500 }}>{point.governorate?.replace('_', ' ') || '-'}</div>
                       
-                      <div style={{ color: 'var(--text-muted, #64748b)' }}>حالة الطلب</div>
+                      <div style={{ color: 'var(--text-muted, #64748b)' }}>الحالة</div>
                       <div style={{ fontWeight: 600, color: sc }}>{getStatusArabic(point.status)}</div>
                     </div>
                   </div>

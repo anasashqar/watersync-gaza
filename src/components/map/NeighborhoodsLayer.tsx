@@ -8,10 +8,10 @@ import type L from 'leaflet'
 /**
  * NeighborhoodsLayer — طبقة الأحياء
  * تلوين الأحياء بناءً على حالة وصول المياه بعد التوزيع:
- *   🟢 أخضر = جميع النقاط تم تزويدها
- *   🟠 برتقالي = جزء من النقاط تم تزويدها
- *   🔴 أحمر = لم يتم تزويد أي نقطة
- *   🔵 الافتراضي = لا توجد نقاط في هذا الحي أو لم يتم التوزيع بعد
+ *   أخضر = جميع النقاط تم تزويدها
+ *   برتقالي = جزء من النقاط تم تزويدها
+ *   أحمر = لم يتم تزويد أي نقطة
+ *   الافتراضي = لا توجد نقاط في هذا الحي أو لم يتم التوزيع بعد
  */
 
 function isPointInFeature(lat: number, lng: number, geometry: any): boolean {
@@ -28,7 +28,7 @@ function isPointInFeature(lat: number, lng: number, geometry: any): boolean {
 export function NeighborhoodsLayer() {
   const visible = useMapStore((s) => s.layerVisibility.neigh)
   const features = useMapStore((s) => s.neighFeatures)
-  const baseColor = useMapStore((s) => s.layerColors.neigh) || '#0ea5e9'
+  const baseColor = useMapStore((s) => s.layerColors.neigh) || '#64748b'
   const showLabels = useMapStore((s) => s.showLabels)
 
   const points = useDataStore((s) => s.points)
@@ -118,11 +118,15 @@ export function NeighborhoodsLayer() {
   const getFeatureStyle = (_feature: any, isHovered = false, featureIndex?: number) => {
     let fillColor = baseColor
     let color = baseColor
-    let fillOpacity = isHovered ? 0.35 : 0.12
-    let weight = isHovered ? 3.5 : 2.0
+    // Quiet base layer: thin grey outlines, colour is reserved for operational data
+    let fillOpacity = isHovered ? 0.1 : 0.02
+    let weight = isHovered ? 2 : 0.8
+    let opacity = isHovered ? 0.9 : 0.55
 
     if (hasDistributed && featureIndex !== undefined && featureStats.has(featureIndex)) {
       const stats = featureStats.get(featureIndex)!
+      weight = isHovered ? 2 : 1
+      opacity = 0.8
 
       if (isNGOView) {
         // NGO view: simplified 2-color (green = reached, gray = not reached)
@@ -141,20 +145,20 @@ export function NeighborhoodsLayer() {
         if (reached === 0) {
           fillColor = '#ef4444'
           color = '#dc2626'
-          fillOpacity = isHovered ? 0.50 : 0.30
+          fillOpacity = isHovered ? 0.40 : 0.22
         } else if (reached < total) {
           fillColor = '#f97316'
           color = '#ea580c'
-          fillOpacity = isHovered ? 0.50 : 0.30
+          fillOpacity = isHovered ? 0.40 : 0.22
         } else {
           fillColor = '#22c55e'
           color = '#16a34a'
-          fillOpacity = isHovered ? 0.50 : 0.30
+          fillOpacity = isHovered ? 0.40 : 0.22
         }
       }
     }
 
-    return { color, fillColor, weight, fillOpacity }
+    return { color, fillColor, weight, opacity, fillOpacity }
   }
 
   // Auto‑update styles when stats change without full remount
