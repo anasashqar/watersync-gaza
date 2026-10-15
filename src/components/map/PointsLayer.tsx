@@ -15,7 +15,7 @@ import { useCallback } from 'react'
 import type L from 'leaflet'
 
 /** Marker size grows with the demand (area ∝ liters), clamped for legibility */
-const markerSize = (liters: number) => Math.round(Math.min(28, Math.max(20, 18 + Math.sqrt((liters || 0) / 1000) * 1.2)))
+const markerSize = (liters: number) => Math.round(Math.min(18, Math.max(12, 11 + Math.sqrt((liters || 0) / 1000) * 0.7)))
 
 export function PointsLayer() {
   const points = useDataStore((s) => s.points)

@@ -25,7 +25,7 @@ export function MapSetup() {
   useEffect(() => {
     if (!map) return
     const applyScale = () => {
-      const scale = Math.min(1, Math.max(0.8, 1 - (14 - map.getZoom()) * 0.07))
+      const scale = Math.min(1, Math.max(0.65, 1 - (14 - map.getZoom()) * 0.09))
       map.getContainer().style.setProperty('--marker-scale', scale.toFixed(2))
     }
     applyScale()

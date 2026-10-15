@@ -27,7 +27,7 @@ GLYPHS.school = GLYPHS.square
  * On-screen size also follows the map zoom via `--marker-scale` (see MapSetup).
  */
 export function createIcon(shape: string, color: string, size?: number): L.DivIcon {
-  const finalSize = shape === 'station' ? 26 : size || 22
+  const finalSize = shape === 'station' ? 18 : size || 15
   const glyph = GLYPHS[shape] ?? GLYPHS.circle
 
   // Halo layer first (white, wide, filled) so the glyph stays legible on any basemap

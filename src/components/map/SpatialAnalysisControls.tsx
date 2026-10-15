@@ -453,7 +453,7 @@ export function SpatialAnalysisControls() {
       {showAi && aiSuggestions.map((sug, i) => (
         <LayerGroup key={"ai-marker-"+i}>
           <Circle center={[sug.lat, sug.lng]} radius={1500} pathOptions={{ color: '#8b5cf6', weight: 2, dashArray: '8,8', fillColor: '#8b5cf6', fillOpacity: 0.1 }} />
-          <Marker position={[sug.lat, sug.lng]} icon={createIcon('station', '#8b5cf6', 24)}>
+          <Marker position={[sug.lat, sug.lng]} icon={createIcon('station', '#8b5cf6', 18)}>
             {/* Kept popup as fallback, but UI card handles actions now */}
             <Popup>
               <div style={{ textAlign: 'right', direction: 'rtl' }}>

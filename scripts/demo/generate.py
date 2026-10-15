@@ -46,6 +46,27 @@ nb = [(f['properties'].get('NAME', ''), rings(f['geometry'])) for f in neigh]
 
 stations = base['stations']
 points = base['points']
+
+# ───────── نسخة خفيفة: 5 محطات و40 نقطة موزّعة لخدمة السيناريوهات ─────────
+STATION_TAILS = ['947381', '968349', '103725', '106797', '066925']  # الشاطئ، زمزم، الفرقان، خان يونس، رفح
+POINT_TAILS = [
+  # غزة غرباً: مستشفيات ومخيمات قرب الشاطئ (سيناريو الإغلاق والتحليل المكاني)
+  '632931', '654796', '665031', '671353', '900869', '015737', '067098', '244625', '286267', '302537', '942020', '971228', '011869', '860637',
+  # الشمال: عمق شرقي يعتمد على شارع واحد (سيناريو إعادة الحساب)
+  '658641', '997700', '317914', '334410', '585661',
+  # دير البلح والنصيرات
+  '778171', '044762', '903575', '987461', '574796', '639708', '632652', '648549',
+  # خان يونس
+  '670168', '096259', '407897', '388385', '914557', '917252', '832709', '468504', '380025',
+  # رفح: نقطتان معزولتان (فجوة تغطية في التحليل المكاني)
+  '091233', '115013', '452931', '436715',
+]
+def pick(items, tails):
+    out = [next(i for i in items if i['id'].endswith(t)) for t in tails]
+    assert len({i['id'] for i in out}) == len(tails)
+    return out
+stations = pick(stations, STATION_TAILS)
+points = pick(points, POINT_TAILS)
 anchors = [(s['lat'], s['lng'], s['governorate']) for s in stations] + [(p['lat'], p['lng'], p['governorate']) for p in points]
 def gov_of(lat, lng): return min(anchors, key=lambda a: hav(lat, lng, a[0], a[1]))[2]
 
@@ -57,56 +78,22 @@ INST = {
   'cmwu':  ('inst-cmwu', 'مصلحة مياه بلديات الساحل', '#7c3aed'),
   'jsc':   ('inst-jsc', 'مجلس الخدمات المشترك', '#ca8a04'),
 }
-CONTRACTS = {  # حسب المحافظة: (مؤسسة، شاحنات)
-  'غزة':       [('unrwa', 3), ('cmwu', 2), ('icrc', 1)],
-  'شمال غزة':  [('ir', 2), ('cmwu', 2)],
-  'دير البلح': [('unrwa', 2), ('jsc', 2)],
-  'خان يونس':  [('icrc', 2), ('cmwu', 2)],
-  'رفح':       [('ir', 2), ('jsc', 1)],
+CONTRACTS = {  # حسب المحطة (آخر 6 أرقام): [(مؤسسة، شاحنات)]
+  '947381': [('unrwa', 3), ('cmwu', 2)],
+  '968349': [('ir', 2), ('icrc', 1)],
+  '103725': [('unrwa', 2), ('jsc', 2)],
+  '106797': [('icrc', 2), ('cmwu', 2)],
+  '066925': [('ir', 2), ('jsc', 1)],
 }
-by_gov = {}
-for s in stations: by_gov.setdefault(s['governorate'], []).append(s)
-for gov, lst in by_gov.items():
-    for i, s in enumerate(lst):
-        picks = CONTRACTS[gov][i % len(CONTRACTS[gov]):][:2] or CONTRACTS[gov][:2]
-        if len(picks) < 2: picks = picks + [CONTRACTS[gov][0]] if CONTRACTS[gov][0] not in picks else picks
-        s['institutions'] = []
-        for key, trucks in picks:
-            iid, name, color = INST[key]
-            s['institutions'].append({'id': iid, 'name': name, 'color': color, 'trucks': trucks, 'stationIds': [s['id']]})
-        s['trucks'] = sum(i['trucks'] for i in s['institutions'])
-        s['dailyCapacity'] = s['trucks'] * TRUCK
-        s['usedCapacity'] = 0
-        s['remainingCapacity'] = s['dailyCapacity']
-
-# ───────── نقاط إضافية ─────────
-TARGET = 150
-def sample_point():
-    for _ in range(400):
-        name, polys = rnd.choice(nb)
-        x0, y0, x1, y1 = bbox(polys)
-        x, y = rnd.uniform(x0, x1), rnd.uniform(y0, y1)
-        if in_poly(x, y, polys) and not in_poly(x, y, buf_polys): return name, y, x
-    return None
-kinds = [('camp', 0.45, 'مخيم إيواء'), ('shelter', 0.25, 'مركز إيواء'), ('residential', 0.30, 'تجمع سكني')]
-n = 0
-while len(points) < TARGET:
-    s = sample_point()
-    if not s: continue
-    nm, lat, lng = s
-    if sum(1 for q in points if q['governorate'] == gov_of(lat, lng)) >= 40: continue
-    r = rnd.random(); acc = 0
-    for t, w, label in kinds:
-        acc += w
-        if r <= acc: break
-    n += 1
-    demand = {'camp': rnd.choice([15000, 30000, 45000, 60000]), 'shelter': rnd.choice([15000, 15000, 30000]), 'residential': rnd.choice([7500, 15000, 15000, 22500])}[t]
-    points.append({
-        'id': f'pt_demo_{n:03d}', 'name': f'{label} — {nm}', 'type': t, 'lat': round(lat, 7), 'lng': round(lng, 7),
-        'governorate': gov_of(lat, lng), 'neighborhood': nm,
-        'population': {'camp': rnd.randint(800, 3500), 'shelter': rnd.randint(150, 900), 'residential': rnd.randint(300, 1500)}[t],
-        'demand': demand, 'capacity': demand,
-    })
+for s in stations:
+    s['institutions'] = []
+    for key, trucks in CONTRACTS[s['id'][-6:]]:
+        iid, name, color = INST[key]
+        s['institutions'].append({'id': iid, 'name': name, 'color': color, 'trucks': trucks, 'stationIds': [s['id']]})
+    s['trucks'] = sum(i['trucks'] for i in s['institutions'])
+    s['dailyCapacity'] = s['trucks'] * TRUCK
+    s['usedCapacity'] = 0
+    s['remainingCapacity'] = s['dailyCapacity']
 
 # تنويع الطلب على النقاط الحقيقية الموجودة (المستشفيات أعلى)
 for p in points:
@@ -122,8 +109,7 @@ RECEIVERS = ['لجنة المخيم', 'مشرف الخزان', 'إدارة ال�
 iso = lambda d: d.strftime('%Y-%m-%dT%H:%M:%SZ')
 
 def station_for(p):
-    c = [s for s in stations if s['governorate'] == p['governorate']] or stations
-    return min(c, key=lambda s: hav(p['lat'], p['lng'], s['lat'], s['lng']))
+    return min(stations, key=lambda s: hav(p['lat'], p['lng'], s['lat'], s['lng']))
 
 deliveries = []
 load = {}  # (محطة، يوم) -> لترات، حتى لا يتجاوز وارد المحطة سعتها اليومية
@@ -144,7 +130,7 @@ for p in points:
         # أغلب العمليات حديثة: توزيع أسّي على آخر 9 أيام
         age_h = min(9 * 24 - 1, rnd.expovariate(1 / 56))
         # اختر محطة (الأقرب أولاً) ويوماً فيه سعة متبقية
-        cands = sorted([x for x in stations if x['governorate'] == p['governorate']] or stations, key=lambda x: hav(p['lat'], p['lng'], x['lat'], x['lng']))
+        cands = sorted(stations, key=lambda x: hav(p['lat'], p['lng'], x['lat'], x['lng']))
         st = None
         for day_shift in range(0, 9):
             day = int((age_h + day_shift * 24) // 24)
@@ -189,16 +175,24 @@ deliveries.sort(key=lambda d: d['createdAt'])
 for i, d in enumerate(deliveries, 1):
     d['id'] = f'dlv_demo_{i:04d}'; d['tripId'] = f'trip_demo_{i:04d}'
 
+def circ(n, name, lat, lng, r, active):
+    return {'id': f'c1000000-0000-0000-0000-{n:012d}', 'name': name, 'type': 'danger', 'lat': lat, 'lng': lng, 'radius': r, 'active': active, 'shape': 'circle'}
 zones = [
-  {'id': 'c1000000-0000-0000-0000-000000000001', 'name': 'منطقة خطر — شمال غزة', 'type': 'danger', 'lat': 31.55, 'lng': 34.5, 'radius': 800, 'active': True, 'shape': 'circle'},
-  {'id': 'c1000000-0000-0000-0000-000000000002', 'name': 'منطقة مغلقة — شرق غزة', 'type': 'danger', 'lat': 31.48, 'lng': 34.49, 'radius': 600, 'active': True, 'shape': 'circle'},
-  {'id': 'c1000000-0000-0000-0000-000000000003', 'name': 'منطقة مغلقة — شرق خان يونس', 'type': 'danger', 'shape': 'rectangle', 'active': True, 'lat': 31.3445, 'lng': 34.3345, 'bounds': [[31.3395, 34.33], [31.3495, 34.339]]},
-  {'id': 'c1000000-0000-0000-0000-000000000004', 'name': 'نطاق خطر — جنوب رفح', 'type': 'danger', 'shape': 'circle', 'active': True, 'lat': 31.2835, 'lng': 34.262, 'radius': 450},
+  # مناطق خطر دائمة (مفعّلة)
+  circ(1, 'منطقة خطر — شمال شرق غزة', 31.55, 34.5, 800, True),
+  circ(2, 'منطقة خطر — شرق غزة', 31.48, 34.49, 600, True),
+  # إغلاقات شوارع مفعّلة: تُظهر التفاف الرحلات فوراً
+  circ(3, 'إغلاق شارع صلاح الدين — جنوب الفرقان', 31.4342, 34.3856, 110, True),
+  circ(4, 'إغلاق شارع الوحدة — شرق زمزم', 31.5081, 34.4612, 100, True),
+  # إغلاقات جاهزة للتفعيل أثناء العرض (سيناريو الإغلاق المتعدد وإعادة الحساب)
+  circ(5, 'إغلاق شارع صلاح الدين — ميدان فلسطين', 31.5051, 34.4693, 110, False),
+  circ(6, 'إغلاق شارع عمر بن الخطاب — شرق الشاطئ', 31.5337, 34.4639, 100, False),
+  circ(7, 'إغلاق شارع صلاح الدين — شمال خان يونس', 31.3771, 34.3333, 120, False),
 ]
 
 out = {
   'exportDate': iso(NOW),
-  'demo': {'rebaseDates': True, 'note': 'بيانات محاكاة للعرض والتجربة — مواقع المحطات والنقاط حقيقية، والكميات والتسليمات مولَّدة. تُزاح التواريخ عند الاستيراد لتكون آخر عملية تسليم قبل دقائق'},
+  'demo': {'rebaseDates': True, 'note': 'نسخة خفيفة (5 محطات، 40 نقطة) — بيانات محاكاة للعرض والتجربة — مواقع المحطات والنقاط حقيقية، والكميات والتسليمات مولَّدة. تُزاح التواريخ عند الاستيراد لتكون آخر عملية تسليم قبل دقائق'},
   'stations': stations, 'points': points, 'exclusionZones': zones, 'deliveries': deliveries,
 }
 with open(os.path.join(ROOT, 'data-for-testing.json'), 'w', encoding='utf-8') as f:

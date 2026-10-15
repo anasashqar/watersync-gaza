@@ -55,7 +55,7 @@ export function StationsLayer() {
     })
   }, [updateStation, findGovernorate, findNeighborhood, stations, addNotification])
 
-  const icon = useMemo(() => createIcon('station', COLORS.station, 24), [])
+  const icon = useMemo(() => createIcon('station', COLORS.station, 18), [])
 
   if (!visible) return null
 
